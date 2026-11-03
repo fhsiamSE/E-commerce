@@ -33,6 +33,12 @@ function CategoryProducts() {
         { label: "Flour", value: "flour", categories: ["flour"] },
       ],
     },
+    fish: {
+      label: "Fish",
+      options: [
+        { label: "All Fish", value: "all", categories: ["fish"] },
+      ],
+    },
     "spices-and-cooking": {
       label: "Spices & Oils",
       options: [
@@ -133,7 +139,7 @@ function CategoryProducts() {
   }, [category, currentPage, selectedFilter]);
 
   const renderCategoryFilters = () => {
-    if (!categoryGroup) {
+    if (!categoryGroup || categoryGroup.options.length < 2) {
       return null;
     }
 

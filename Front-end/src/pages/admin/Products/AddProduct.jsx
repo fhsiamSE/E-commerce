@@ -466,6 +466,10 @@ const AddProduct = () => {
                       </option>
                     </optgroup>
 
+                      <option value="Fish">
+                        Fish
+                      </option>
+
                     <option value="Vegetables">
                       Vegetables
                     </option>
