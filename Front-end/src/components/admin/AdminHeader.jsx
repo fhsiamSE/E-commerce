@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import api from "../../api/axios.js";
+import { logoutUser } from "../../store/auth/authSlice.js";
 
 const AdminHeader = ({ setSidebarOpen }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem("admin-theme") === "dark"
   );
@@ -11,6 +14,7 @@ const AdminHeader = ({ setSidebarOpen }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
 
   /*
   |--------------------------------------------------------------------------
@@ -108,6 +112,20 @@ const AdminHeader = ({ setSidebarOpen }) => {
     }
   };
 
+  const handleLogout = async () => {
+    setLoggingOut(true);
+
+    try {
+      await dispatch(logoutUser()).unwrap();
+    } catch (error) {
+      console.error("Admin logout request failed:", error);
+    } finally {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/admin/login", { replace: true });
+    }
+  };
+
   return (
     <header
       className="
@@ -153,7 +171,8 @@ const AdminHeader = ({ setSidebarOpen }) => {
 
         <div>
           <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Admin Dashboard
+            <span className="sm:hidden">Admin</span>
+            <span className="hidden sm:inline">Admin Dashboard</span>
           </h1>
 
           <p className="hidden text-xs text-gray-500 dark:text-gray-400 sm:block">
@@ -307,6 +326,40 @@ const AdminHeader = ({ setSidebarOpen }) => {
           </div>
 
         </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          aria-label="Log out"
+          className="
+            flex
+            h-10
+            w-10
+            items-center
+            justify-center
+            gap-2
+            rounded-lg
+            border
+            border-gray-300
+            text-sm
+            font-medium
+            text-gray-700
+            hover:bg-gray-100
+            disabled:cursor-wait
+            disabled:opacity-60
+            dark:border-gray-700
+            dark:text-gray-200
+            dark:hover:bg-gray-800
+            sm:w-auto
+            sm:px-3
+          "
+        >
+          <span aria-hidden="true">↪</span>
+          <span className="hidden sm:inline">
+            {loggingOut ? "Logging out..." : "Logout"}
+          </span>
+        </button>
 
       </div>
 
