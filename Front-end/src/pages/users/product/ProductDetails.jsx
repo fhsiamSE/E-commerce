@@ -350,6 +350,16 @@ const ProductDetails = () => {
 
   }, [variants]);
 
+  useEffect(() => {
+    if (sizes.length === 1) {
+      setSelectedSize(sizes[0]);
+      setQuantity(1);
+    } else {
+      setSelectedSize(null);
+      setQuantity(1);
+    }
+  }, [sizes]);
+
 
   /*
   |--------------------------------------------------------------------------
@@ -361,6 +371,12 @@ const ProductDetails = () => {
     useMemo(() => {
 
       if (!selectedSize) {
+        if (sizes.length <= 1) {
+          return variants.find(
+            (variant) => Number(variant.stock || 0) > 0
+          ) || variants[0] || null;
+        }
+
         return null;
       }
 
@@ -373,6 +389,7 @@ const ProductDetails = () => {
     }, [
       variants,
       selectedSize,
+      sizes,
     ]);
 
 
@@ -524,7 +541,7 @@ const ProductDetails = () => {
       }
 
 
-      if (!selectedSize) {
+      if (sizes.length > 1 && !selectedSize) {
 
         alert(
           "Please select a size."

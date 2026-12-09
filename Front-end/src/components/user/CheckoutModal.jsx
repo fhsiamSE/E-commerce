@@ -8,6 +8,7 @@ function CheckoutModal({
   subtotal = 0,
   shipping = 0,
   discount = 0,
+  tax = 0,
   total = 0,
   getProductName,
   getProductImage,
@@ -318,6 +319,11 @@ function CheckoutModal({
                   <span className="text-emerald-700">
                     -¥{discount.toFixed(2)}
                   </span>
+                </div>
+
+                <div className="flex justify-between text-sm text-stone-600">
+                  <span>Tax (8%)</span>
+                  <span>¥{tax.toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between border-t border-stone-200 pt-3 text-lg font-semibold text-stone-900">

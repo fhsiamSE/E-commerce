@@ -499,12 +499,16 @@ const OrderDetails = () => {
         order?.discount || 0
     );
 
+    const tax = Number(
+        order?.tax || 0
+    );
+
     /*
     |--------------------------------------------------------------------------
     | Total
     |--------------------------------------------------------------------------
     |
-    | Total = Subtotal - Discount
+    | Total includes stored tax and discount.
     |
     */
 
@@ -1142,6 +1146,20 @@ const OrderDetails = () => {
                                 <span className="font-medium text-gray-900 dark:text-white">
                                     - ¥
                                     {discount.toLocaleString()}
+                                </span>
+
+                            </div>
+
+                            {/* Tax */}
+
+                            <div className="flex items-center justify-between text-sm">
+
+                                <span className="text-gray-500 dark:text-gray-400">
+                                    Tax (8%)
+                                </span>
+
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                    ¥{tax.toFixed(2)}
                                 </span>
 
                             </div>

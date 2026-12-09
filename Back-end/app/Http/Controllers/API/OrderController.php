@@ -8,8 +8,12 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Mail\OrderPlacedMail;
+use App\Notifications\OrderPlacedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class OrderController extends Controller
@@ -213,7 +217,8 @@ class OrderController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            $total = $subtotal + $shipping - $discount;
+            $tax = round($subtotal * 0.08, 2);
+            $total = $subtotal + $shipping - $discount + $tax;
 
 
             /*
@@ -238,6 +243,7 @@ class OrderController extends Controller
                 'subtotal' => $subtotal,
                 'shipping' => $shipping,
                 'discount' => $discount,
+                'tax' => $tax,
                 'total' => $total,
                 'delivery_date' => $validated['delivery_date'],
                 'delivery_time' => $validated['delivery_time'],
@@ -460,6 +466,8 @@ class OrderController extends Controller
             Cart::where('user_id', $user->id)
                 ->delete();
 
+            $order->load('user');
+            $adminEmails = $this->notifyAdminsAboutOrder($order);
 
             /*
             |--------------------------------------------------------------------------
@@ -482,6 +490,7 @@ class OrderController extends Controller
                 'items.variant',
             ]);
 
+            $emailsSent = $this->sendOrderEmails($order, $adminEmails);
 
             /*
             |--------------------------------------------------------------------------
@@ -492,6 +501,7 @@ class OrderController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Order placed successfully.',
+                'email_notifications_sent' => $emailsSent,
                 'data' => $order,
             ], 201);
 
@@ -596,13 +606,15 @@ class OrderController extends Controller
 
             $shipping = $validated['shipping'] ?? 0;
             $discount = $validated['discount'] ?? 0;
-            $total = max(0, $subtotal + $shipping - $discount);
+            $tax = round($subtotal * 0.08, 2);
+            $total = max(0, $subtotal + $shipping - $discount + $tax);
 
             $order = Order::create([
                 'user_id' => $guestUser->id,
                 'subtotal' => $subtotal,
                 'shipping' => $shipping,
                 'discount' => $discount,
+                'tax' => $tax,
                 'total' => $total,
                 'delivery_date' => $validated['delivery_date'],
                 'delivery_time' => $validated['delivery_time'],
@@ -623,13 +635,18 @@ class OrderController extends Controller
                 }
             }
 
+            $order->load('user');
+            $adminEmails = $this->notifyAdminsAboutOrder($order);
+
             DB::commit();
 
             $order->load(['user', 'items.product.images', 'items.variant']);
+            $emailsSent = $this->sendOrderEmails($order, $adminEmails);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Guest order placed successfully.',
+                'email_notifications_sent' => $emailsSent,
                 'data' => $order,
             ], 201);
         } catch (\Throwable $e) {
@@ -640,6 +657,56 @@ class OrderController extends Controller
                 'message' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    private function notifyAdminsAboutOrder(Order $order): array
+    {
+        $admins = User::where('role', 'admin')->get();
+
+        $admins
+            ->each(fn (User $admin) => $admin->notify(new OrderPlacedNotification($order)));
+
+        return $admins->pluck('email')->filter()->all();
+    }
+
+    private function sendOrderEmails(Order $order, array $adminEmails): bool
+    {
+        $mailer = config('mail.default');
+
+        if (in_array($mailer, ['log', 'array'], true)) {
+            Log::warning('Order invoice emails are not delivered by the configured mailer.', [
+                'order_id' => $order->id,
+                'mailer' => $mailer,
+            ]);
+
+            return false;
+        }
+
+        if (config('mail.admin_address')) {
+            $adminEmails[] = config('mail.admin_address');
+        }
+
+        $recipients = collect([$order->user->email, ...$adminEmails])
+            ->filter()
+            ->unique()
+            ->values();
+
+        $allSent = true;
+
+        foreach ($recipients as $recipient) {
+            try {
+                Mail::to($recipient)->send(new OrderPlacedMail($order));
+            } catch (\Throwable $exception) {
+                $allSent = false;
+
+                Log::error('Order invoice email could not be sent.', [
+                    'order_id' => $order->id,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return $allSent;
     }
 }
 

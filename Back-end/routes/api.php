@@ -12,6 +12,7 @@ use App\Http\Controllers\API\ReviewController;
 use App\Http\Controllers\API\Admin\DashboardController;
 use App\Http\Controllers\API\Admin\AdminProductController;
 use App\Http\Controllers\API\Admin\AdminOrderController;
+use App\Http\Controllers\API\Admin\AdminNotificationController;
 use App\Http\Controllers\API\Admin\AdminUserController;
 use App\Http\Controllers\API\Admin\AdminReviewController;
 use App\Http\Controllers\API\AdController;
@@ -94,6 +95,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 Route::middleware(['auth:sanctum', 'admin']) ->prefix('admin') ->group(function () 
 {
     Route::get('/dashboard', [DashboardController::class, 'index' ]); 
+    Route::get('/notifications', [AdminNotificationController::class, 'index']);
+    Route::patch('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead']);
     Route::get('/products',[AdminProductController::class, 'index']);
     Route::delete('/products/{id}',[AdminProductController::class, 'destroy']);
 

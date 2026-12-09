@@ -100,7 +100,8 @@ function Cart() {
 
   const shipping = activeCartItems.length > 0 ? 0 : 0;
   const discount = 0;
-  const total = subtotal + shipping - discount;
+  const tax = Number((subtotal * 0.08).toFixed(2));
+  const total = subtotal + shipping - discount + tax;
 
   const updateGuestCart = (updatedItems) => {
     setGuestCartItems(updatedItems);
@@ -193,12 +194,15 @@ function Cart() {
 
     try {
       setPlacingOrder(true);
+      let emailNotificationsSent = true;
 
       if (isAuthenticated) {
         const response = await api.post("/orders", {
           delivery_date: orderData.delivery_date,
           delivery_time: orderData.delivery_time,
         });
+        emailNotificationsSent =
+          response.data?.email_notifications_sent !== false;
         console.log("Order response:", response.data);
       } else {
         if (!orderData?.guest_email || !orderData?.guest_phone || !orderData?.delivery_address) {
@@ -221,7 +225,15 @@ function Cart() {
           items: guestItems,
         });
 
+        emailNotificationsSent =
+          response.data?.email_notifications_sent !== false;
         console.log("Guest order response:", response.data);
+      }
+
+      if (!emailNotificationsSent) {
+        alert(
+          "Your order was placed, but one or more confirmation emails could not be sent. Please contact the store."
+        );
       }
 
       setOrderSuccess(true);
@@ -421,6 +433,11 @@ function Cart() {
                       </span>
                     </div>
 
+                    <div className="flex items-center justify-between text-sm text-stone-600">
+                      <span>Tax (8%)</span>
+                      <span>¥{tax.toFixed(2)}</span>
+                    </div>
+
                     <div className="flex items-center justify-between border-t border-stone-200 pt-4 text-lg font-semibold text-stone-900">
                       <span>Total</span>
                       <span>¥{total.toFixed(2)}</span>
@@ -482,6 +499,7 @@ function Cart() {
         subtotal={subtotal}
         shipping={shipping}
         discount={discount}
+        tax={tax}
         total={total}
         getProductName={getProductName}
         getProductImage={getProductImage}
