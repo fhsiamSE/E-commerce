@@ -236,7 +236,7 @@ const Header = () => {
             <img
               src={shopLogo}
               alt="Shop logo"
-              className="h-12 w-16 flex-none sm:h-24 sm:w-42"
+              className="h-18 w-26 flex-none sm:h-24 sm:w-42"
             />
           </Link>
 
