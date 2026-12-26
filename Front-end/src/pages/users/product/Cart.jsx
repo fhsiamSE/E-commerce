@@ -8,6 +8,8 @@ import Loader from "../../../components/Loader.jsx";
 import { getImageUrl } from "../../../utils/imageUrl.js";
 
 const GUEST_CART_KEY = "guest_cart";
+const FREE_SHIPPING_THRESHOLD = 10000;
+const DELIVERY_FEE = 1000;
 
 const getGuestCart = () => {
   try {
@@ -98,7 +100,10 @@ function Cart() {
     return sum + getProductPrice(item) * getQuantity(item);
   }, 0);
 
-  const shipping = activeCartItems.length > 0 ? 0 : 0;
+  const shipping =
+    activeCartItems.length > 0 && subtotal < FREE_SHIPPING_THRESHOLD
+      ? DELIVERY_FEE
+      : 0;
   const discount = 0;
   const tax = Number((subtotal * 0.08).toFixed(2));
   const total = subtotal + shipping - discount + tax;

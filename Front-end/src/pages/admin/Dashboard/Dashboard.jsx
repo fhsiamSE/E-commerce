@@ -48,6 +48,55 @@ const Dashboard = () => {
 
   const recentOrders = dashboard?.recentOrders || [];
 
+  const monthlySales = dashboard?.monthlySales || [];
+  const salesYear = dashboard?.salesYear ?? new Date().getFullYear();
+  const yearlyRevenue = monthlySales.reduce(
+    (total, month) => total + Number(month.revenue || 0),
+    0
+  );
+  const yearlyOrderCount = monthlySales.reduce(
+    (total, month) => total + Number(month.order_count || 0),
+    0
+  );
+  const yearlyUnitsSold = monthlySales.reduce(
+    (total, month) => total + Number(month.units_sold || 0),
+    0
+  );
+  const maxMonthlySales = Math.max(
+    ...monthlySales.map((month) => Number(month.revenue || 0)),
+    0
+  );
+  const chartLeft = 82;
+  const chartRight = 1080;
+  const chartTop = 30;
+  const chartBottom = 238;
+  const salesChartPoints = monthlySales.map((month, index) => {
+    const revenue = Number(month.revenue || 0);
+    const x =
+      monthlySales.length > 1
+        ? chartLeft +
+          (index / (monthlySales.length - 1)) * (chartRight - chartLeft)
+        : (chartLeft + chartRight) / 2;
+    const y =
+      chartBottom -
+      (maxMonthlySales > 0 ? revenue / maxMonthlySales : 0) *
+        (chartBottom - chartTop);
+
+    return { ...month, revenue, x, y };
+  });
+  const salesLinePath = salesChartPoints
+    .map(
+      (point, index) =>
+        `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`
+    )
+    .join(" ");
+  const firstSalesPoint = salesChartPoints[0];
+  const lastSalesPoint = salesChartPoints[salesChartPoints.length - 1];
+  const salesAreaPath =
+    firstSalesPoint && lastSalesPoint
+      ? `${salesLinePath} L ${lastSalesPoint.x} ${chartBottom} L ${firstSalesPoint.x} ${chartBottom} Z`
+      : "";
+
   /*
   |--------------------------------------------------------------------------
   | STAT CARDS
@@ -249,6 +298,143 @@ const Dashboard = () => {
           </div>
         ))}
       </div>
+
+      <section
+        className="
+          mt-6
+          rounded-xl
+          border
+          border-gray-200
+          bg-white
+          p-5
+          dark:border-gray-800
+          dark:bg-gray-900
+        "
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-gray-900 dark:text-white">
+              Sales Overview · {salesYear}
+            </h2>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Delivered sales by month
+            </p>
+          </div>
+          <div className="sm:text-right">
+            <p className="text-lg font-semibold text-gray-900 dark:text-white">
+              ¥{yearlyRevenue.toLocaleString()}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {yearlyOrderCount.toLocaleString()} orders · {yearlyUnitsSold.toLocaleString()} items sold
+            </p>
+          </div>
+        </div>
+
+        {yearlyRevenue === 0 && (
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            No delivered sales recorded in {salesYear}.
+          </p>
+        )}
+
+        <div className="mt-5 overflow-x-auto">
+          <svg
+            viewBox="0 0 1100 320"
+            className="h-80 w-full min-w-[1000px]"
+            role="img"
+            aria-label={`Monthly delivered sales graph for ${salesYear}`}
+          >
+            <defs>
+              <linearGradient id="sales-area-gradient" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="#059669" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#059669" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+
+            {Array.from({ length: 5 }, (_, index) => {
+              const y =
+                chartTop +
+                (index / 4) * (chartBottom - chartTop);
+              const value = Math.round(
+                maxMonthlySales * (1 - index / 4)
+              );
+
+              return (
+                <g key={index}>
+                  <line
+                    x1={chartLeft}
+                    x2={chartRight}
+                    y1={y}
+                    y2={y}
+                    className="stroke-gray-200 dark:stroke-gray-700"
+                  />
+                  <text
+                    x={chartLeft - 12}
+                    y={y + 4}
+                    textAnchor="end"
+                    className="fill-gray-500 text-[11px] dark:fill-gray-400"
+                  >
+                    ¥{value.toLocaleString()}
+                  </text>
+                </g>
+              );
+            })}
+
+            {salesAreaPath && (
+              <path d={salesAreaPath} fill="url(#sales-area-gradient)" />
+            )}
+
+            {salesLinePath && (
+              <path
+                d={salesLinePath}
+                fill="none"
+                className="stroke-emerald-600 dark:stroke-emerald-400"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+
+            {salesChartPoints.map((point) => (
+              <g key={point.month}>
+                <title>
+                  {`${point.label}: ¥${point.revenue.toLocaleString()}, ${Number(point.order_count || 0)} orders, ${Number(point.units_sold || 0)} items`}
+                </title>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r="5"
+                  className="fill-white stroke-emerald-600 dark:fill-gray-900 dark:stroke-emerald-400"
+                  strokeWidth="3"
+                />
+                <text
+                  x={point.x}
+                  y={Math.max(point.y - 12, 16)}
+                  textAnchor="middle"
+                  className="fill-gray-700 text-[10px] font-medium dark:fill-gray-200"
+                >
+                  ¥{point.revenue.toLocaleString()}
+                </text>
+                <text
+                  x={point.x}
+                  y="270"
+                  textAnchor="middle"
+                  className="fill-gray-700 text-xs dark:fill-gray-200"
+                >
+                  {point.label}
+                </text>
+                <text
+                  x={point.x}
+                  y="292"
+                  textAnchor="middle"
+                  className="fill-gray-500 text-[10px] dark:fill-gray-400"
+                >
+                  {Number(point.order_count || 0)} orders · {Number(point.units_sold || 0)} items
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+      </section>
 
       {/* =====================================================
           LOWER SECTION

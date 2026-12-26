@@ -27,6 +27,9 @@ class OrderController extends Controller
         '19:00-21:00',
     ];
 
+    private const FREE_SHIPPING_THRESHOLD = 10000;
+    private const DELIVERY_FEE = 1000;
+
     /*
     |--------------------------------------------------------------------------
     | Get Logged-in User Orders
@@ -74,7 +77,6 @@ class OrderController extends Controller
         */
 
         $validated = $request->validate([
-            'shipping' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'delivery_date' => [
                 'required',
@@ -199,7 +201,7 @@ class OrderController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            $shipping = $validated['shipping'] ?? 0;
+            $shipping = $this->calculateShipping($subtotal);
 
 
             /*
@@ -527,7 +529,6 @@ class OrderController extends Controller
     public function storeGuest(Request $request)
     {
         $validated = $request->validate([
-            'shipping' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'guest_email' => 'required|email|max:255',
             'guest_phone' => 'required|string|max:30',
@@ -604,7 +605,7 @@ class OrderController extends Controller
                 $cartItems[] = ['product_id' => $product->id, 'variant_id' => $variant?->id, 'quantity' => $quantity, 'price' => $price];
             }
 
-            $shipping = $validated['shipping'] ?? 0;
+            $shipping = $this->calculateShipping($subtotal);
             $discount = $validated['discount'] ?? 0;
             $tax = round($subtotal * 0.08, 2);
             $total = max(0, $subtotal + $shipping - $discount + $tax);
@@ -667,6 +668,13 @@ class OrderController extends Controller
             ->each(fn (User $admin) => $admin->notify(new OrderPlacedNotification($order)));
 
         return $admins->pluck('email')->filter()->all();
+    }
+
+    private function calculateShipping(float $subtotal): int
+    {
+        return $subtotal < self::FREE_SHIPPING_THRESHOLD
+            ? self::DELIVERY_FEE
+            : 0;
     }
 
     private function sendOrderEmails(Order $order, array $adminEmails): bool

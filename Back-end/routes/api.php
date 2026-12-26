@@ -111,6 +111,7 @@ Route::middleware(['auth:sanctum', 'admin']) ->prefix('admin') ->group(function 
 
     //AdminUser routes
     Route::get('/users', [AdminUserController::class, 'index']);
+    Route::patch('/users/{user}/role', [AdminUserController::class, 'updateRole']);
 
     //AdminReview routes
     Route::get('/reviews', [AdminReviewController::class, 'index']);

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
@@ -46,6 +46,11 @@ function AllProducts() {
     if (page < 1 || page > lastPage || loading) {
       return;
     }
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
 
     dispatch(
       getProducts({

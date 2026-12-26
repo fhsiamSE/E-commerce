@@ -69,6 +69,35 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $salesYear = now()->year;
+        $salesPeriodStart = now()->startOfYear();
+        $salesPeriodEnd = $salesPeriodStart->copy()->addYear();
+
+        $deliveredOrdersByMonth = Order::query()
+            ->select(['id', 'created_at', 'total'])
+            ->withSum('items', 'quantity')
+            ->where('status', 'delivered')
+            ->where('created_at', '>=', $salesPeriodStart)
+            ->where('created_at', '<', $salesPeriodEnd)
+            ->get()
+            ->groupBy(fn (Order $order) => $order->created_at->format('Y-m'));
+
+        $monthlySales = collect(range(0, 11))
+            ->map(function (int $offset) use ($salesPeriodStart, $deliveredOrdersByMonth) {
+                $month = $salesPeriodStart->copy()->addMonths($offset);
+                $monthKey = $month->format('Y-m');
+                $orders = $deliveredOrdersByMonth->get($monthKey, collect());
+
+                return [
+                    'month' => $monthKey,
+                    'label' => $month->format('M'),
+                    'revenue' => (float) $orders->sum('total'),
+                    'order_count' => $orders->count(),
+                    'units_sold' => (int) $orders->sum('items_sum_quantity'),
+                ];
+            })
+            ->values();
+
 
         /*
         |--------------------------------------------------------------------------
@@ -104,6 +133,9 @@ class DashboardController extends Controller
                 ],
 
                 'recent_orders' => $recentOrders,
+
+                'monthly_sales' => $monthlySales,
+                'sales_year' => $salesYear,
 
             ],
         ]);

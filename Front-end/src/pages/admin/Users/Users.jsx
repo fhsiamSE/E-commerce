@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../../../api/axios.js";
+
+const normalizeRole = (role) =>
+  role === "admin" ? "admin" : "customer";
 
 const Users = () => {
   const [users, setUsers] = useState([]);
@@ -8,6 +11,9 @@ const Users = () => {
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
+  const [roleUpdatingUserId, setRoleUpdatingUserId] = useState(null);
+  const [roleUpdateError, setRoleUpdateError] = useState("");
+  const [roleUpdateSuccess, setRoleUpdateSuccess] = useState("");
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -59,7 +65,7 @@ const Users = () => {
 
       const matchesRole =
         roleFilter === "All" ||
-        user.role === roleFilter;
+        normalizeRole(user.role) === roleFilter;
 
       return matchesSearch && matchesRole;
     });
@@ -70,8 +76,8 @@ const Users = () => {
   // =========================
   const totalUsers = users.length;
 
-  const employeeUsers = users.filter(
-    (user) => user.role === "employee"
+  const customerUsers = users.filter(
+    (user) => normalizeRole(user.role) === "customer"
   ).length;
 
   const adminUsers = users.filter(
@@ -99,15 +105,54 @@ const Users = () => {
   // Role Label
   // =========================
   const getRoleLabel = (role) => {
-    if (role === "admin") {
-      return "Admin";
+    return normalizeRole(role) === "admin" ? "Admin" : "Customer";
+  };
+
+  const updateUserRole = async (user, role) => {
+    if (normalizeRole(user.role) === role) {
+      return;
     }
 
-    if (role === "employee") {
-      return "Employee";
-    }
+    setRoleUpdatingUserId(user.id);
+    setRoleUpdateError("");
+    setRoleUpdateSuccess("");
 
-    return "Customer";
+    try {
+      const response = await api.patch(
+        `/admin/users/${user.id}/role`,
+        { role }
+      );
+      const updatedUser = response.data?.data;
+
+      if (!updatedUser?.role) {
+        throw new Error("The server did not return the updated user role.");
+      }
+
+      setUsers((currentUsers) =>
+        currentUsers.map((currentUser) =>
+          currentUser.id === user.id
+            ? { ...currentUser, ...updatedUser }
+            : currentUser
+        )
+      );
+      setSelectedUser((currentUser) =>
+        currentUser?.id === user.id
+          ? { ...currentUser, ...updatedUser }
+          : currentUser
+      );
+      setRoleUpdateSuccess(
+        `${user.name}'s role was changed to ${getRoleLabel(updatedUser.role)}.`
+      );
+    } catch (requestError) {
+      console.error("Failed to update user role:", requestError);
+      setRoleUpdateError(
+        requestError.response?.data?.message ||
+          requestError.message ||
+          "Failed to update user role."
+      );
+    } finally {
+      setRoleUpdatingUserId(null);
+    }
   };
 
   // =========================
@@ -206,7 +251,7 @@ const Users = () => {
             </h1>
 
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Manage customers, employees and administrators.
+              Manage customers and administrators.
             </p>
 
           </div>
@@ -214,6 +259,24 @@ const Users = () => {
         </div>
 
       </div>
+
+      {roleUpdateError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
+        >
+          {roleUpdateError}
+        </p>
+      )}
+
+      {roleUpdateSuccess && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
+        >
+          {roleUpdateSuccess}
+        </p>
+      )}
 
       {/* =====================================================
           STATISTICS
@@ -246,7 +309,7 @@ const Users = () => {
 
         </div>
 
-        {/* Employees */}
+        {/* Customers */}
         <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
 
           <div className="flex items-center justify-between">
@@ -254,17 +317,17 @@ const Users = () => {
             <div>
 
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Employees
+                Customers
               </p>
 
               <p className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
-                {employeeUsers}
+                {customerUsers}
               </p>
 
             </div>
 
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-xl dark:bg-blue-950">
-              👨‍💼
+              🛍️
             </div>
 
           </div>
@@ -374,16 +437,12 @@ const Users = () => {
                 All Roles
               </option>
 
-              <option value="user">
+              <option value="customer">
                 Customer
               </option>
 
               <option value="admin">
                 Admin
-              </option>
-
-              <option value="employee">
-                Employee
               </option>
 
             </select>
@@ -474,10 +533,8 @@ const Users = () => {
 
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                          user.role === "admin"
+                          normalizeRole(user.role) === "admin"
                             ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-                            : user.role === "employee"
-                            ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
                             : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
                         }`}
                       >
@@ -704,16 +761,47 @@ const Users = () => {
 
               {/* Role */}
 
-              <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-2.5 dark:border-gray-800">
+              <div className="space-y-2 border-b border-gray-100 pb-3 dark:border-gray-800">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    Role
+                  </span>
 
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  Role
-                </span>
+                  <span className="text-xs font-medium text-gray-900 dark:text-white">
+                    {getRoleLabel(selectedUser.role)}
+                  </span>
+                </div>
 
-                <span className="text-xs font-medium text-gray-900 dark:text-white">
-                  {getRoleLabel(selectedUser.role)}
-                </span>
+                <select
+                  aria-label={`Set role for ${selectedUser.name}`}
+                  value={normalizeRole(selectedUser.role)}
+                  onChange={(event) =>
+                    updateUserRole(selectedUser, event.target.value)
+                  }
+                  disabled={roleUpdatingUserId === selectedUser.id}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none focus:border-black disabled:cursor-wait disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:focus:border-white"
+                >
+                  <option value="customer">Customer</option>
+                  <option value="admin">Admin</option>
+                </select>
 
+                {roleUpdatingUserId === selectedUser.id && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Saving role...
+                  </p>
+                )}
+
+                {roleUpdateError && (
+                  <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                    {roleUpdateError}
+                  </p>
+                )}
+
+                {roleUpdateSuccess && (
+                  <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">
+                    {roleUpdateSuccess}
+                  </p>
+                )}
               </div>
 
               {/* Orders */}

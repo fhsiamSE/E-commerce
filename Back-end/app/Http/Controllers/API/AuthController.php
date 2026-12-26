@@ -36,6 +36,7 @@ class AuthController extends Controller
             'phone_number'=>$request->phone_number,
             'address'=>$request->address,
             'password'=>$request->password,
+            'role'=>'customer',
         ]);
 
          return response()->json([

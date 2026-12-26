@@ -230,21 +230,26 @@ const Header = () => {
             LOGO
         ========================================================== */}
 
-        <div className="flex items-center">
+        <div className="flex min-w-0 items-center gap-1">
 
           <Link to="/" className="flex items-center">
             <img
               src={shopLogo}
               alt="Shop logo"
-              className="sm:h-24 sm:w-42 h-18 w-28"
+              className="h-12 w-16 flex-none sm:h-24 sm:w-42"
             />
           </Link>
 
           <Link
             to="/"
-            className="text-xl font-bold tracking-wide text-gray-900 hidden sm:block"
+            className="group flex min-w-0 flex-col items-start leading-none"
           >
-            Sarima Super Mart
+            <span className="font-serif text-base font-bold tracking-tight text-stone-900 transition-colors sm:text-2xl">
+              Sarima
+            </span>
+            <span className="mt-1 whitespace-nowrap text-[0.48rem] font-bold uppercase tracking-[0.12em] text-emerald-700 sm:text-[0.6rem] sm:tracking-[0.34em]">
+              Super Mart
+            </span>
           </Link>
 
         </div>

@@ -70,7 +70,7 @@ const OrderDetails = () => {
 
     /*
     |--------------------------------------------------------------------------
-    | Fetch Admin + Employee
+    | Fetch Admin Assignees
     |--------------------------------------------------------------------------
     */
 
@@ -93,10 +93,7 @@ const OrderDetails = () => {
                         user.role || ""
                     ).toLowerCase();
 
-                    return (
-                        role === "admin" ||
-                        role === "employee"
-                    );
+                    return role === "admin";
                 }
             );
 
