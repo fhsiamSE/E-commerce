@@ -223,6 +223,7 @@ function Cart() {
 
         const response = await api.post("/guest-orders", {
           guest_email: orderData.guest_email,
+          verification_code: orderData.verification_code,
           guest_phone: orderData.guest_phone,
           delivery_address: orderData.delivery_address,
           delivery_date: orderData.delivery_date,

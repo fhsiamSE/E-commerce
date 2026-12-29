@@ -18,6 +18,7 @@ class UserSeeder extends Seeder
                 'role' => 'admin',
                 'address' => 'Dhaka, Bangladesh',
                 'phone_number' => '01998890092',
+                'email_verified_at' => now(),
             ]
         );
 

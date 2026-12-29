@@ -38,7 +38,11 @@ function Register() {
 
       console.log("Registration successful:", result);
 
-      navigate("/login");
+      navigate(`/verify-email?email=${encodeURIComponent(result.email || email)}`, {
+        state: {
+          verificationEmailSent: result.verification_email_sent !== false,
+        },
+      });
     } catch (error) {
       console.error("Registration failed:", error);
     }

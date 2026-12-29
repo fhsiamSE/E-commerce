@@ -22,6 +22,7 @@ import OrderList from "../pages/users/user/OrderList";
 
 import Login from "../pages/users/auth/Login";
 import Register from "../pages/users/auth/Register";
+import VerifyEmail from "../pages/users/auth/VerifyEmail";
 
 
 
@@ -71,6 +72,11 @@ function UserRoutes() {
       <Route
         path="/register"
         element={<Register />}
+      />
+
+      <Route
+        path="/verify-email"
+        element={<VerifyEmail />}
       />
 
 

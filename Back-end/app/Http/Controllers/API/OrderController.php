@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Mail\GuestOrderVerificationCodeMail;
 use App\Models\Cart;
 use App\Models\Order;
 use App\Models\Product;
@@ -12,6 +13,7 @@ use App\Mail\OrderPlacedMail;
 use App\Notifications\OrderPlacedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -526,11 +528,52 @@ class OrderController extends Controller
         }
     }
 
+    public function sendGuestOrderVerificationCode(Request $request)
+    {
+        $validated = $request->validate([
+            'guest_email' => 'required|email|max:255',
+        ]);
+
+        $email = strtolower(trim($validated['guest_email']));
+        $code = (string) random_int(100000, 999999);
+        $now = now();
+
+        DB::table('guest_order_email_verifications')->updateOrInsert(
+            ['email' => $email],
+            [
+                'code_hash' => Hash::make($code),
+                'attempts' => 0,
+                'expires_at' => $now->copy()->addMinutes(10),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]
+        );
+
+        try {
+            Mail::to($email)->send(new GuestOrderVerificationCodeMail($email, $code));
+        } catch (\Throwable $exception) {
+            Log::error('Guest order verification email could not be sent.', [
+                'exception' => $exception->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not send the verification code. Please try again.',
+            ], 503);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'A verification code has been sent to your email. It expires in 10 minutes.',
+        ]);
+    }
+
     public function storeGuest(Request $request)
     {
         $validated = $request->validate([
             'discount' => 'nullable|numeric|min:0',
             'guest_email' => 'required|email|max:255',
+            'verification_code' => 'required|digits:6',
             'guest_phone' => 'required|string|max:30',
             'delivery_address' => 'required|string|max:500',
             'delivery_date' => [
@@ -553,16 +596,76 @@ class OrderController extends Controller
 
         try {
             $guestEmail = strtolower(trim($validated['guest_email']));
+            $verification = DB::table('guest_order_email_verifications')
+                ->where('email', $guestEmail)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$verification) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Verify your email before placing the order.',
+                ], 422);
+            }
+
+            if (now()->greaterThanOrEqualTo($verification->expires_at)) {
+                DB::table('guest_order_email_verifications')
+                    ->where('email', $guestEmail)
+                    ->delete();
+                DB::commit();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'The verification code has expired. Request a new code.',
+                ], 422);
+            }
+
+            if (!Hash::check($validated['verification_code'], $verification->code_hash)) {
+                $attempts = $verification->attempts + 1;
+
+                if ($attempts >= 5) {
+                    DB::table('guest_order_email_verifications')
+                        ->where('email', $guestEmail)
+                        ->delete();
+                } else {
+                    DB::table('guest_order_email_verifications')
+                        ->where('email', $guestEmail)
+                        ->update([
+                            'attempts' => $attempts,
+                            'updated_at' => now(),
+                        ]);
+                }
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $attempts >= 5
+                        ? 'Too many incorrect codes. Request a new code.'
+                        : 'The verification code is incorrect.',
+                ], 422);
+            }
+
+            DB::table('guest_order_email_verifications')
+                ->where('email', $guestEmail)
+                ->delete();
 
             $guestUser = User::firstOrCreate(
                 ['email' => $guestEmail],
                 [
                     'name' => 'Guest',
                     'password' => bcrypt(Str::random(24)),
+                    'email_verified_at' => now(),
                     'phone_number' => $validated['guest_phone'],
                     'address' => $validated['delivery_address'],
                 ]
             );
+
+            if (!$guestUser->email_verified_at) {
+                $guestUser->update(['email_verified_at' => now()]);
+            }
 
             if ($guestUser->phone_number !== $validated['guest_phone']) {
                 $guestUser->update(['phone_number' => $validated['guest_phone']]);
@@ -681,7 +784,10 @@ class OrderController extends Controller
     {
         $mailer = config('mail.default');
 
-        if (in_array($mailer, ['log', 'array'], true)) {
+        if (
+            $mailer === 'log' ||
+            ($mailer === 'array' && !app()->environment('testing'))
+        ) {
             Log::warning('Order invoice emails are not delivered by the configured mailer.', [
                 'order_id' => $order->id,
                 'mailer' => $mailer,

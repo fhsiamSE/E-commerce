@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import api from "../../api/axios.js";
 import Loader from "../Loader.jsx";
 
 function CheckoutModal({
@@ -34,6 +35,11 @@ function CheckoutModal({
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestAddress, setGuestAddress] = useState("");
+  const [guestVerificationStep, setGuestVerificationStep] = useState(false);
+  const [guestVerificationCode, setGuestVerificationCode] = useState("");
+  const [guestVerificationMessage, setGuestVerificationMessage] = useState("");
+  const [guestVerificationError, setGuestVerificationError] = useState("");
+  const [sendingVerificationCode, setSendingVerificationCode] = useState(false);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryTime, setDeliveryTime] = useState("");
 
@@ -53,6 +59,10 @@ function CheckoutModal({
       setGuestEmail("");
       setGuestPhone("");
       setGuestAddress("");
+      setGuestVerificationStep(false);
+      setGuestVerificationCode("");
+      setGuestVerificationMessage("");
+      setGuestVerificationError("");
       setDeliveryDate("");
       setDeliveryTime("");
     }
@@ -62,7 +72,32 @@ function CheckoutModal({
     return null;
   }
 
-  const handleConfirm = () => {
+  const sendGuestVerificationCode = async () => {
+    setSendingVerificationCode(true);
+    setGuestVerificationError("");
+    setGuestVerificationMessage("");
+
+    try {
+      const response = await api.post("/guest-orders/verification/send", {
+        guest_email: guestEmail.trim(),
+      });
+
+      setGuestVerificationStep(true);
+      setGuestVerificationCode("");
+      setGuestVerificationMessage(
+        response.data?.message || "A verification code has been sent to your email."
+      );
+    } catch (error) {
+      setGuestVerificationError(
+        error.response?.data?.message ||
+          "Could not send the verification code. Please try again."
+      );
+    } finally {
+      setSendingVerificationCode(false);
+    }
+  };
+
+  const handleConfirm = async () => {
     if (!deliveryDate || !deliveryTime) {
       alert("Please select your delivery date and time.");
       return;
@@ -79,10 +114,21 @@ function CheckoutModal({
         return;
       }
 
+      if (!guestVerificationStep) {
+        await sendGuestVerificationCode();
+        return;
+      }
+
+      if (guestVerificationCode.length !== 6) {
+        setGuestVerificationError("Enter the 6-digit code sent to your email.");
+        return;
+      }
+
       onConfirm({
         guest_email: guestEmail.trim(),
         guest_phone: guestPhone.trim(),
         delivery_address: guestAddress.trim(),
+        verification_code: guestVerificationCode,
         ...schedule,
       });
       return;
@@ -109,7 +155,7 @@ function CheckoutModal({
 
                 <p className="mt-2 text-sm text-stone-500">
                   {!isAuthenticated
-                    ? "Choose how you want to proceed with this order."
+                    ? "Verify your email before placing a guest order."
                     : "Please review your order before placing it."}
                 </p>
               </div>
@@ -162,11 +208,72 @@ function CheckoutModal({
                   <input
                     type="email"
                     value={guestEmail}
-                    onChange={(event) => setGuestEmail(event.target.value)}
+                    onChange={(event) => {
+                      const nextEmail = event.target.value;
+                      if (
+                        guestVerificationStep &&
+                        nextEmail.trim().toLowerCase() !== guestEmail.trim().toLowerCase()
+                      ) {
+                        setGuestVerificationStep(false);
+                        setGuestVerificationCode("");
+                        setGuestVerificationMessage("");
+                        setGuestVerificationError("");
+                      }
+                      setGuestEmail(nextEmail);
+                    }}
+                    disabled={sendingVerificationCode || placingOrder}
                     placeholder="you@example.com"
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm outline-none focus:border-black"
                   />
                 </div>
+
+                {guestVerificationStep && (
+                  <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p className="text-sm text-emerald-800">
+                      {guestVerificationMessage}
+                    </p>
+                    <div>
+                      <label
+                        htmlFor="guest-order-verification-code"
+                        className="mb-2 block text-sm font-medium text-stone-700"
+                      >
+                        Email verification code
+                      </label>
+                      <input
+                        id="guest-order-verification-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        value={guestVerificationCode}
+                        onChange={(event) => {
+                          setGuestVerificationCode(
+                            event.target.value.replace(/\D/g, "").slice(0, 6)
+                          );
+                          setGuestVerificationError("");
+                        }}
+                        disabled={placingOrder}
+                        placeholder="6-digit code"
+                        className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-black"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={sendGuestVerificationCode}
+                      disabled={sendingVerificationCode || placingOrder}
+                      className="text-sm font-medium text-emerald-800 underline disabled:opacity-50"
+                    >
+                      {sendingVerificationCode ? "Sending..." : "Resend code"}
+                    </button>
+                  </div>
+                )}
+
+                {guestVerificationError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {guestVerificationError}
+                  </p>
+                )}
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-stone-700">
@@ -336,7 +443,7 @@ function CheckoutModal({
             <div className="mt-6 flex gap-3">
               <button
                 onClick={onClose}
-                disabled={placingOrder}
+                disabled={placingOrder || sendingVerificationCode}
                 className="w-full rounded-full border border-stone-300 px-5 py-3 text-sm font-semibold text-stone-700 transition hover:border-black hover:text-black disabled:opacity-50"
                 type="button"
               >
@@ -347,19 +454,28 @@ function CheckoutModal({
                 onClick={handleConfirm}
                 disabled={
                   placingOrder ||
+                  sendingVerificationCode ||
                   !deliveryDate ||
                   !deliveryTime ||
-                  (!isAuthenticated && (!guestChoice || !guestEmail.trim() || !guestPhone.trim() || !guestAddress.trim()))
+                  (!isAuthenticated && (
+                    !guestChoice ||
+                    !guestEmail.trim() ||
+                    !guestPhone.trim() ||
+                    !guestAddress.trim() ||
+                    (guestVerificationStep && guestVerificationCode.length !== 6)
+                  ))
                 }
                 className="w-full rounded-full bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-60"
                 type="button"
               >
-                {placingOrder
-                  ? <Loader inline size={22} label="Placing order..." />
+                {placingOrder || sendingVerificationCode
+                  ? <Loader inline size={22} label={sendingVerificationCode ? "Sending code..." : "Placing order..."} />
                   : isAuthenticated
                     ? "Confirm order"
                     : guestChoice
-                      ? "Confirm as guest"
+                      ? guestVerificationStep
+                        ? "Verify & place order"
+                        : "Send verification code"
                       : "Continue"}
               </button>
             </div>

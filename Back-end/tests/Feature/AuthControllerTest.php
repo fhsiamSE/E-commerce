@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\EmailVerificationCodeMail;
 use App\Models\User;
 use App\Models\Product;
 use App\Models\Ad;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -16,19 +18,96 @@ class AuthControllerTest extends TestCase
 
     public function test_register_creates_a_user_with_valid_data(): void
     {
+        Mail::fake();
+
         $response = $this->postJson('/api/register', [
             'name' => 'Ali',
             'email' => 'ali@example.com',
+            'phone_number' => '0123456789',
+            'address' => 'Dhaka',
             'password' => '12345678',
             'confirm_password' => '12345678',
         ]);
 
         $response->assertStatus(201)
-            ->assertJsonPath('message', 'User registered successfully');
+            ->assertJsonPath('verification_required', true)
+            ->assertJsonPath('verification_email_sent', true)
+            ->assertJsonPath('email', 'ali@example.com');
 
         $this->assertDatabaseHas('users', [
             'email' => 'ali@example.com',
+            'email_verified_at' => null,
         ]);
+
+        Mail::assertSent(EmailVerificationCodeMail::class);
+    }
+
+    public function test_user_must_verify_email_before_login_and_can_verify_with_code(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/register', [
+            'name' => 'Ali',
+            'email' => 'ali@example.com',
+            'phone_number' => '0123456789',
+            'address' => 'Dhaka',
+            'password' => '12345678',
+            'confirm_password' => '12345678',
+        ])->assertCreated();
+
+        $code = null;
+        Mail::assertSent(
+            EmailVerificationCodeMail::class,
+            function (EmailVerificationCodeMail $mail) use (&$code) {
+                $code = $mail->code;
+
+                return true;
+            }
+        );
+
+        $this->postJson('/api/login', [
+            'email' => 'ali@example.com',
+            'password' => '12345678',
+        ])->assertForbidden()
+            ->assertJsonPath('email_not_verified', true);
+
+        $this->postJson('/api/email/verification/verify', [
+            'email' => 'ali@example.com',
+            'code' => $code,
+        ])->assertOk();
+
+        $this->assertNotNull(
+            User::where('email', 'ali@example.com')->first()->email_verified_at
+        );
+
+        $this->postJson('/api/login', [
+            'email' => 'ali@example.com',
+            'password' => '12345678',
+        ])->assertOk()
+            ->assertJsonStructure(['token']);
+    }
+
+    public function test_invalid_email_verification_code_does_not_verify_user(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/register', [
+            'name' => 'Ali',
+            'email' => 'ali@example.com',
+            'phone_number' => '0123456789',
+            'address' => 'Dhaka',
+            'password' => '12345678',
+            'confirm_password' => '12345678',
+        ])->assertCreated();
+
+        $this->postJson('/api/email/verification/verify', [
+            'email' => 'ali@example.com',
+            'code' => '000000',
+        ])->assertUnprocessable();
+
+        $this->assertNull(
+            User::where('email', 'ali@example.com')->first()->email_verified_at
+        );
     }
 
     public function test_products_are_filtered_by_category_slug(): void

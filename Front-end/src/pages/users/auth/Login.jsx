@@ -71,6 +71,20 @@ function Login() {
               "
             >
               {error.message || "Invalid email or password"}
+
+              {error.email_not_verified && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/verify-email?email=${encodeURIComponent(error.email || email)}`
+                    )
+                  }
+                  className="mt-2 block font-semibold underline"
+                >
+                  Verify your email
+                </button>
+              )}
             </div>
           )}
 

@@ -18,10 +18,13 @@ use App\Http\Controllers\API\Admin\AdminReviewController;
 use App\Http\Controllers\API\AdController;
 
 //Public routes
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/email/verification/verify', [AuthController::class, 'verifyEmailCode'])->middleware('throttle:10,1');
+Route::post('/email/verification/resend', [AuthController::class, 'resendEmailVerificationCode'])->middleware('throttle:3,1');
 Route::post('/orders', [OrderController::class, 'store'])->middleware('auth:sanctum');
-Route::post('/guest-orders', [OrderController::class, 'storeGuest']);
+Route::post('/guest-orders/verification/send', [OrderController::class, 'sendGuestOrderVerificationCode'])->middleware('throttle:3,1');
+Route::post('/guest-orders', [OrderController::class, 'storeGuest'])->middleware('throttle:10,1');
 Route::get('/home', [HomeController::class, 'index']);
 Route::get('/ads', [AdController::class, 'index']);
 Route::get('/products/{productId}/reviews',[ReviewController::class, 'index']);
