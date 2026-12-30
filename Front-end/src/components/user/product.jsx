@@ -404,6 +404,7 @@ function Product({
               className="
                 h-full
                 w-full
+                object-contain
                 transition-transform
                 duration-300
                 hover:scale-105
