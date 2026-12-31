@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\EmailVerificationCodeMail;
+use App\Models\Country;
 use App\Models\User;
 use App\Models\Product;
 use App\Models\Ad;
@@ -156,15 +157,17 @@ class AuthControllerTest extends TestCase
         $this->assertCount(2, $groupedResponse->json('data.data'));
     }
 
-    public function test_authenticated_user_can_create_product_with_category_string_and_variants(): void
+    public function test_admin_can_create_product_with_category_string_and_variants(): void
     {
-        $user = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $country = Country::firstOrCreate(['code' => 'bd'], ['name' => 'Bangladesh']);
 
-        $response = $this->actingAs($user, 'sanctum')->postJson('/api/products', [
+        $response = $this->actingAs($admin, 'sanctum')->postJson('/api/products', [
             'product_name' => 'Rice 5kg',
             'description' => 'Premium rice',
             'price' => 1200,
             'category' => 'Rice',
+            'countries' => [$country->code],
             'stock' => 25,
             'variants' => [
                 [

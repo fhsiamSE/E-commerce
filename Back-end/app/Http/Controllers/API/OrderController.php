@@ -32,6 +32,10 @@ class OrderController extends Controller
     private const FREE_SHIPPING_THRESHOLD = 10000;
     private const DELIVERY_FEE = 1000;
 
+    // No promotions exist yet. Any future discount must be worked out here on
+    // the server, never taken from the request.
+    private const DISCOUNT = 0;
+
     /*
     |--------------------------------------------------------------------------
     | Get Logged-in User Orders
@@ -79,7 +83,6 @@ class OrderController extends Controller
         */
 
         $validated = $request->validate([
-            'discount' => 'nullable|numeric|min:0',
             'delivery_date' => [
                 'required',
                 'date_format:Y-m-d',
@@ -212,7 +215,7 @@ class OrderController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            $discount = $validated['discount'] ?? 0;
+            $discount = self::DISCOUNT;
 
 
             /*
@@ -571,7 +574,6 @@ class OrderController extends Controller
     public function storeGuest(Request $request)
     {
         $validated = $request->validate([
-            'discount' => 'nullable|numeric|min:0',
             'guest_email' => 'required|email|max:255',
             'verification_code' => 'required|digits:6',
             'guest_phone' => 'required|string|max:30',
@@ -709,7 +711,7 @@ class OrderController extends Controller
             }
 
             $shipping = $this->calculateShipping($subtotal);
-            $discount = $validated['discount'] ?? 0;
+            $discount = self::DISCOUNT;
             $tax = round($subtotal * 0.08, 2);
             $total = max(0, $subtotal + $shipping - $discount + $tax);
 
