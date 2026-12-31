@@ -12,6 +12,7 @@ import {
   addToWishlist,
   removeFromWishlist,
 } from "../../store/wishlistSlice.js";
+import { addToCart as addToCartAction } from "../../store/cartSlice.js";
 import { getImageUrl } from "../../utils/imageUrl.js";
 
 
@@ -41,6 +42,10 @@ function Product({
     (state) => state.wishlist
   );
 
+  const isAuthenticated = useSelector(
+    (state) => state.auth.isAuthenticated
+  );
+
 
   /*
   |--------------------------------------------------------------------------
@@ -49,6 +54,108 @@ function Product({
   */
 
   const [message, setMessage] = useState(null);
+  const [quickAddProduct, setQuickAddProduct] = useState(null);
+  const [quickAddSize, setQuickAddSize] = useState("");
+  const [addingProductId, setAddingProductId] = useState(null);
+
+  const getAvailableVariants = (product) =>
+    (product?.variants || []).filter(
+      (variant) => Number(variant.stock || 0) > 0
+    );
+
+  const addVariantToCart = async (product, variant) => {
+    if (!product?.id || !variant?.id) {
+      setMessage({ type: "error", text: "This product has no available size." });
+      return;
+    }
+
+    const stock = Number(variant.stock || 0);
+    if (stock < 1) {
+      setMessage({ type: "error", text: "This size is out of stock." });
+      return;
+    }
+
+    setAddingProductId(product.id);
+    try {
+      if (isAuthenticated) {
+        await dispatch(addToCartAction({
+          product_id: product.id,
+          variant_id: variant.id,
+          quantity: 1,
+        })).unwrap();
+      } else {
+        const cartKey = "guest_cart";
+        const storedCart = JSON.parse(localStorage.getItem(cartKey) || "[]");
+        const cartItemId = `${product.id}-${variant.id}`;
+        const existingIndex = storedCart.findIndex((item) => item.id === cartItemId);
+
+        if (existingIndex >= 0) {
+          const nextQuantity = Number(storedCart[existingIndex].quantity || 0) + 1;
+          if (nextQuantity > stock) {
+            throw new Error(`Only ${stock} item(s) are available.`);
+          }
+          storedCart[existingIndex] = { ...storedCart[existingIndex], quantity: nextQuantity };
+        } else {
+          storedCart.push({
+            id: cartItemId,
+            product_id: product.id,
+            variant_id: variant.id,
+            quantity: 1,
+            product: {
+              ...product,
+              name: product.product_name || product.name,
+              product_name: product.product_name || product.name,
+              images: product.images || [],
+            },
+            variant,
+          });
+        }
+
+        localStorage.setItem(cartKey, JSON.stringify(storedCart));
+        window.dispatchEvent(new Event("guest-cart-updated"));
+      }
+
+      setMessage({ type: "success", text: "Product added to cart." });
+      setQuickAddProduct(null);
+      setQuickAddSize("");
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: typeof error === "string" ? error : error?.message || "Unable to add product to cart.",
+      });
+    } finally {
+      setAddingProductId(null);
+      window.setTimeout(() => setMessage(null), 3000);
+    }
+  };
+
+  const handleQuickAdd = (event, product) => {
+    event.stopPropagation();
+    const availableVariants = getAvailableVariants(product);
+    const availableSizes = [...new Set(availableVariants.map((variant) => variant.size).filter(Boolean))];
+
+    if (availableVariants.length === 0) {
+      setMessage({ type: "error", text: "This product is out of stock." });
+      window.setTimeout(() => setMessage(null), 3000);
+      return;
+    }
+
+    if (availableSizes.length > 1) {
+      setQuickAddProduct(product);
+      setQuickAddSize("");
+      return;
+    }
+
+    addVariantToCart(product, availableVariants[0]);
+  };
+
+  const handleConfirmQuickAdd = (event) => {
+    event.stopPropagation();
+    const variant = getAvailableVariants(quickAddProduct).find(
+      (item) => item.size === quickAddSize
+    );
+    addVariantToCart(quickAddProduct, variant);
+  };
 
 
   /*
@@ -58,8 +165,10 @@ function Product({
   */
 
   useEffect(() => {
-    dispatch(getWishlist());
-  }, [dispatch]);
+    if (isAuthenticated) {
+      dispatch(getWishlist());
+    }
+  }, [dispatch, isAuthenticated]);
 
 
   /*
@@ -151,6 +260,11 @@ function Product({
       return;
     }
 
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+
     try {
       if (isWishlisted(product.id)) {
         await dispatch(
@@ -229,6 +343,19 @@ function Product({
 
     return (
       <div
+        role="link"
+        tabIndex={0}
+        aria-label={`View details for ${product.product_name || product.name || "product"}`}
+        onClick={() => navigate(`/products/${product.id}`)}
+        onKeyDown={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === "Enter" || event.key === " ")
+          ) {
+            event.preventDefault();
+            navigate(`/products/${product.id}`);
+          }
+        }}
         className="
           flex
           h-full
@@ -242,6 +369,10 @@ function Product({
           shadow-sm
           transition
           hover:shadow-lg
+          cursor-pointer
+          focus:outline-none
+          focus-visible:ring-2
+          focus-visible:ring-black
           sm:p-4
         "
       >
@@ -273,7 +404,7 @@ function Product({
               className="
                 h-full
                 w-full
-                object-cover
+                object-contain
                 transition-transform
                 duration-300
                 hover:scale-105
@@ -319,12 +450,13 @@ function Product({
             <button
               type="button"
               disabled={actionLoading}
-              onClick={(event) =>
+              onClick={(event) => {
+                event.stopPropagation();
                 handleWishlist(
                   event,
                   product
-                )
-              }
+                );
+              }}
               aria-label={
                 wishlisted
                   ? "Remove from wishlist"
@@ -462,31 +594,27 @@ function Product({
 
         <div className="mt-3 sm:mt-4">
 
-          <button
-            type="button"
-            onClick={() =>
-              navigate(
-                `/products/${product.id}`
-              )
-            }
-            className="
-              w-full
-              rounded-full
-              bg-black
-              px-3
-              py-1.5
-              text-[10px]
-              font-semibold
-              text-white
-              transition
-              hover:bg-gray-800
-              sm:px-4
-              sm:py-2
-              sm:text-xs
-            "
-          >
-            Show Details
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={(event) => handleQuickAdd(event, product)}
+              disabled={addingProductId === product.id}
+              className="w-full rounded-full border border-black bg-white px-2 py-1.5 text-[10px] font-semibold text-black transition hover:bg-gray-100 disabled:opacity-60 sm:px-3 sm:py-2 sm:text-xs"
+            >
+              {addingProductId === product.id ? "Adding..." : "Add to Cart"}
+            </button>
+
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                navigate(`/products/${product.id}`);
+              }}
+              className="w-full rounded-full bg-black px-2 py-1.5 text-[10px] font-semibold text-white transition hover:bg-gray-800 sm:px-3 sm:py-2 sm:text-xs"
+            >
+              Details
+            </button>
+          </div>
 
         </div>
 
@@ -545,6 +673,59 @@ function Product({
         </div>
       )}
 
+      {quickAddProduct && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4"
+          onClick={() => setQuickAddProduct(null)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-add-title"
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="quick-add-title" className="text-lg font-semibold text-gray-900">
+              Select a size
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {quickAddProduct.product_name || quickAddProduct.name}
+            </p>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[...new Set(getAvailableVariants(quickAddProduct).map((variant) => variant.size).filter(Boolean))].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-pressed={quickAddSize === size}
+                  onClick={() => setQuickAddSize(size)}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium ${quickAddSize === size ? "border-black bg-black text-white" : "border-gray-300 text-gray-700 hover:border-black"}`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setQuickAddProduct(null)}
+                className="w-full rounded-full border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmQuickAdd}
+                disabled={!quickAddSize || addingProductId === quickAddProduct.id}
+                className="w-full rounded-full bg-black px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {addingProductId === quickAddProduct.id ? "Adding..." : "Add to Cart"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* =========================================================
           HEADER
@@ -575,6 +756,16 @@ function Product({
 
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+
+          {slider && (
+            <button
+              type="button"
+              onClick={() => navigate("/products")}
+              className="rounded-full bg-black px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-gray-800 sm:px-3 sm:text-xs lg:hidden"
+            >
+              See all products
+            </button>
+          )}
 
           {/* Slider Buttons */}
 

@@ -11,8 +11,10 @@ import AllProducts from "../pages/users/product/AllProducts";
 import CategoryProducts from "../pages/users/product/CategoryProducts";
 import ProductDetails from "../pages/users/product/ProductDetails";
 import HotDeals from "../pages/users/product/HotDeals";
+import CountryProducts from "../pages/users/product/CountryProducts";
 
 import ContactUs from "../pages/users/companyInfo/ContactUs";
+import FAQ from "../pages/users/companyInfo/FAQ";
 import Profile from "../pages/users/user/Profile";
 import WishList from "../pages/users/user/WishList";
 import Cart from "../pages/users/product/Cart";
@@ -20,6 +22,7 @@ import OrderList from "../pages/users/user/OrderList";
 
 import Login from "../pages/users/auth/Login";
 import Register from "../pages/users/auth/Register";
+import VerifyEmail from "../pages/users/auth/VerifyEmail";
 
 
 
@@ -71,6 +74,11 @@ function UserRoutes() {
         element={<Register />}
       />
 
+      <Route
+        path="/verify-email"
+        element={<VerifyEmail />}
+      />
+
 
       {/* =====================================================
           PRODUCTS
@@ -84,6 +92,11 @@ function UserRoutes() {
       <Route
         path="/HotDeals"
         element={<HotDeals />}
+      />
+
+      <Route
+        path="/country/:country"
+        element={<CountryProducts />}
       />
 
 
@@ -105,11 +118,12 @@ function UserRoutes() {
 
       <Route
         path="/contact"
-        element={
-          <ProtectedRoute>
-            <ContactUs />
-          </ProtectedRoute>
-        }
+        element={<ContactUs />}
+      />
+
+      <Route
+        path="/faq"
+        element={<FAQ />}
       />
 
 

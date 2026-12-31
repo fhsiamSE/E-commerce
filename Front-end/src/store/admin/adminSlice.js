@@ -46,6 +46,8 @@ const initialState = {
     outOfStockProducts: 0,
 
     recentOrders: [],
+    monthlySales: [],
+    salesYear: new Date().getFullYear(),
   },
 
   loading: false,
@@ -100,6 +102,8 @@ const adminSlice = createSlice({
         const statistics = data?.statistics || {};
 
         const recentOrders = data?.recent_orders || [];
+        const monthlySales = data?.monthly_sales || [];
+        const salesYear = data?.sales_year || new Date().getFullYear();
 
         state.dashboard = {
           totalProducts: statistics.total_products ?? 0,
@@ -123,6 +127,8 @@ const adminSlice = createSlice({
             statistics.out_of_stock_products ?? 0,
 
           recentOrders,
+          monthlySales,
+          salesYear,
         };
       })
 

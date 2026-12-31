@@ -224,27 +224,32 @@ const Header = () => {
           : "-translate-y-full"
       }`}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-2 py-2 lg:px-8">
 
         {/* =========================================================
             LOGO
         ========================================================== */}
 
-        <div className="flex items-center">
+        <div className="flex min-w-0 items-center gap-1">
 
           <Link to="/" className="flex items-center">
             <img
               src={shopLogo}
               alt="Shop logo"
-              className="h-14 w-16"
+              className="h-18 w-26 flex-none sm:h-24 sm:w-42"
             />
           </Link>
 
           <Link
             to="/"
-            className="text-xs font-bold tracking-wide text-gray-900 sm:text-base"
+            className="group flex min-w-0 flex-col items-start leading-none"
           >
-            Sarima Super Mart
+            <span className="font-serif text-base font-bold tracking-tight text-stone-900 transition-colors sm:text-2xl">
+              Sarima
+            </span>
+            <span className="mt-1 whitespace-nowrap text-[0.48rem] font-bold uppercase tracking-[0.12em] text-emerald-700 sm:text-[0.6rem] sm:tracking-[0.34em]">
+              Super Mart
+            </span>
           </Link>
 
         </div>
@@ -390,14 +395,14 @@ const Header = () => {
                 onClick={() =>
                   setProfileMenu(!profileMenu)
                 }
-                className="rounded-full p-2 hover:bg-gray-100"
-                aria-label="Profile menu"
+                className="rounded-full p-2 hover:bg-gray-100 hidden sm:block" 
+                aria-label="Profile menu" 
               >
                 👤
               </button>
 
               {profileMenu && (
-                <div className="absolute right-0 mt-2 w-52 rounded-md border bg-white py-2 shadow-lg">
+                <div className="absolute right-0 mt-2 w-52 rounded-md border bg-white py-2 shadow-lg ">
 
                   {/* User name */}
 
@@ -552,45 +557,7 @@ const Header = () => {
             Products
           </Link>
 
-          {/* =====================================================
-              Cart
-          ====================================================== */}
-
-          <Link
-            to="/cart"
-            onClick={() =>
-              setMobileMenu(false)
-            }
-            className="flex items-center justify-between rounded px-2 py-2 hover:bg-gray-100"
-          >
-
-            <span>
-              Cart
-            </span>
-
-            {cartCount > 0 && (
-              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-2 text-xs font-bold text-white">
-                {cartCount > 99
-                  ? "99+"
-                  : cartCount}
-              </span>
-            )}
-
-          </Link>
-
-          {/* =====================================================
-              Wishlist
-          ====================================================== */}
-
-          <Link
-            to="/wishlist"
-            onClick={() =>
-              setMobileMenu(false)
-            }
-            className="block rounded px-2 py-2 hover:bg-gray-100"
-          >
-            Wishlist
-          </Link>
+        
 
           {/* =====================================================
               AUTHENTICATED MOBILE MENU

@@ -10,16 +10,28 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'fhsiam@gmail.com'],
-            [
-                'name' => 'Admin User',
-                'password' => Hash::make('fhsiam1995'),
-                'role' => 'admin',
-                'address' => 'Dhaka, Bangladesh',
-                'phone_number' => '01998890092',
-            ]
-        );
+        $adminEmail = config('app.seed_admin.email');
+        $adminPassword = config('app.seed_admin.password');
+
+        if ($adminEmail && $adminPassword) {
+            // firstOrCreate: running the seeder again never resets the password.
+            User::firstOrCreate(
+                ['email' => $adminEmail],
+                [
+                    'name' => 'Admin User',
+                    'password' => Hash::make($adminPassword),
+                    'role' => 'admin',
+                    'email_verified_at' => now(),
+                ]
+            );
+        } else {
+            $this->command?->warn('Admin not seeded: set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env.');
+        }
+
+        // Demo accounts have publicly known passwords, so never create them on a live site.
+        if (!app()->environment(['local', 'testing'])) {
+            return;
+        }
 
         User::create([
             'name' => 'Test User',

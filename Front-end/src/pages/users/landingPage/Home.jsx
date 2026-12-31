@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import CategoryBar from "../../../components/user/CategoryBar";
+import CountryFilter from "../../../components/user/CountryFilter";
 import Product from "../../../components/user/product";
 import Banner from "../../../components/user/Banner";
 import Review from "../../../components/user/ReviewSlider";
+import Loader from "../../../components/Loader.jsx";
 
 import { getHomeData } from "../../../store/homeSlice";
 
@@ -23,24 +25,6 @@ function Home() {
     dispatch(getHomeData());
   }, [dispatch]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Loading products...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-red-500">
-          {error?.message || "Something went wrong"}
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen from-white to-gray-200 bg-gradient-to-b">
 
@@ -49,6 +33,23 @@ function Home() {
         <Banner />
 
         <CategoryBar />
+
+        <CountryFilter />
+
+        {loading && (
+          <Loader
+            fullScreen={false}
+            size={48}
+            className="min-h-28"
+            label="Loading products..."
+          />
+        )}
+
+        {error && (
+          <p className="py-6 text-center text-sm text-red-500">
+            {error?.message || "Unable to load products right now."}
+          </p>
+        )}
 
 
         {/* =====================================

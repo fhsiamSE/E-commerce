@@ -3,6 +3,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { registerUser } from "../../../store/auth/authSlice.js";
 import { useNavigate } from "react-router-dom";
 import authLogo from "../../../assets/images/authLogo.png";
+import shopLogo from "../../../assets/images/shopLogo.png";
+import Loader from "../../../components/Loader.jsx";
 
 function Register() {
   const dispatch = useDispatch();
@@ -14,6 +16,8 @@ function Register() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone_number, setPhoneNumber] = useState("");
+  const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [confirm_password, setPasswordConfirmation] = useState("");
 
@@ -25,6 +29,8 @@ function Register() {
         registerUser({
           name,
           email,
+          phone_number,
+          address,
           password,
           confirm_password,
         })
@@ -32,7 +38,11 @@ function Register() {
 
       console.log("Registration successful:", result);
 
-      navigate("/login");
+      navigate(`/verify-email?email=${encodeURIComponent(result.email || email)}`, {
+        state: {
+          verificationEmailSent: result.verification_email_sent !== false,
+        },
+      });
     } catch (error) {
       console.error("Registration failed:", error);
     }
@@ -43,52 +53,37 @@ function Register() {
 
       {/* LEFT REGISTER SECTION */}
 
-      <div className="flex w-full items-center justify-center px-6 lg:w-1/2">
+      <div className="flex w-full items-center justify-center px-6 py-8 lg:w-1/2">
 
         <div
           className="
             w-full
-            max-w-md
+            max-w-lg
             rounded-2xl
             bg-white
-            px-10
+            px-12
             py-10
             shadow-xl
           "
         >
 
-          {/* Logo */}
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-gray-400">
+                Create your account
+              </p>
 
-          <h1
-            className="
-              text-2xl
-              font-bold
-              text-[#ff7357]
-            "
-          >
-            Logo Here
-          </h1>
+              <h2 className="mt-2 text-3xl font-bold text-black">
+                Sign up
+              </h2>
+            </div>
 
-          <p
-            className="
-              mt-8
-              text-sm
-              text-gray-400
-            "
-          >
-            Create your account
-          </p>
-
-          <h2
-            className="
-              mt-3
-              text-4xl
-              font-bold
-              text-black
-            "
-          >
-            Sign up
-          </h2>
+            <img
+              src={shopLogo}
+              alt="Sarima Super Mart"
+              className="h-32 w-auto shrink-0 object-contain"
+            />
+          </div>
 
           {/* Error */}
 
@@ -187,6 +182,50 @@ function Register() {
                   focus:ring-2
                   focus:ring-[#ff7357]
                 "
+              />
+
+            </div>
+
+            {/* Phone Number */}
+
+            <div>
+
+              <label className="text-sm text-gray-700">
+                Phone Number
+              </label>
+
+              <input
+                type="tel"
+                placeholder="Enter your phone number"
+                value={phone_number}
+                onChange={(e) =>
+                  setPhoneNumber(e.target.value)
+                }
+                required
+                autoComplete="tel"
+                className="mt-2 w-full rounded-md bg-[#fff5f2] px-4 py-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-[#ff7357]"
+              />
+
+            </div>
+
+            {/* Address */}
+
+            <div>
+
+              <label className="text-sm text-gray-700">
+                Address
+              </label>
+
+              <textarea
+                placeholder="Enter your address"
+                value={address}
+                onChange={(e) =>
+                  setAddress(e.target.value)
+                }
+                required
+                autoComplete="street-address"
+                rows={2}
+                className="mt-2 w-full resize-y rounded-md bg-[#fff5f2] px-4 py-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-[#ff7357]"
               />
 
             </div>
@@ -295,7 +334,7 @@ function Register() {
             >
 
               {loading
-                ? "Creating..."
+                ? <Loader inline size={24} variant="spinner" label="Creating..." />
                 : "SIGN UP"
               }
 

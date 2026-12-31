@@ -3,6 +3,9 @@ import { useDispatch, useSelector } from "react-redux";
 import { loginUser } from "../../../store/auth/authSlice.js";
 import { useNavigate } from "react-router-dom";
 import authLogo from "../../../assets/images/authLogo.png";
+import shopLogo from "../../../assets/images/shopLogo.png";
+import Loader from "../../../components/Loader.jsx";
+
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -37,31 +40,23 @@ function Login() {
       {/* LEFT LOGIN SECTION */}
       <div className="flex w-full items-center justify-center lg:w-1/2">
         <div className="w-full max-w-md px-8 py-10">
-          {/* Logo */}
-          <div>
-            Logo Here
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-gray-400">
+                Welcome back !!!
+              </p>
+
+              <h2 className="mt-3 text-4xl font-bold text-black">
+                Sign in
+              </h2>
+            </div>
+
+            <img
+              src={shopLogo}
+              alt="Sarima Super Mart"
+              className="h-32 w-auto shrink-0 object-contain"
+            />
           </div>
-
-          <p
-            className="
-              mt-10
-              text-sm
-              text-gray-400
-            "
-          >
-            Welcome back !!!
-          </p>
-
-          <h2
-            className="
-              mt-3
-              text-4xl
-              font-bold
-              text-black
-            "
-          >
-            Sign in
-          </h2>
 
           {/* Error */}
           {error && (
@@ -76,6 +71,20 @@ function Login() {
               "
             >
               {error.message || "Invalid email or password"}
+
+              {error.email_not_verified && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/verify-email?email=${encodeURIComponent(error.email || email)}`
+                    )
+                  }
+                  className="mt-2 block font-semibold underline"
+                >
+                  Verify your email
+                </button>
+              )}
             </div>
           )}
 
@@ -145,7 +154,7 @@ function Login() {
                     hover:text-[#ff7357]
                   "
                 >
-                  Forgot Password ?
+                  {/* Forgot Password ? */}
                 </a>
               </div>
 
@@ -200,28 +209,7 @@ function Login() {
             >
               {loading ? (
                 <>
-                  <svg
-                    className="h-5 w-5 animate-spin"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                    ></path>
-                  </svg>
-
+                  <Loader inline size={24} variant="spinner" label="" />
                   Loading...
                 </>
               ) : (

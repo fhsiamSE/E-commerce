@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import api from "../../api/axios.js";
+import Loader from "../Loader.jsx";
 
 function CheckoutModal({
   isOpen,
@@ -7,6 +9,7 @@ function CheckoutModal({
   subtotal = 0,
   shipping = 0,
   discount = 0,
+  tax = 0,
   total = 0,
   getProductName,
   getProductImage,
@@ -19,10 +22,36 @@ function CheckoutModal({
   placingOrder = false,
   orderSuccess = false,
 }) {
+  const deliveryTimeSlots = [
+    "09:00-12:00",
+    "09:00-21:00",
+    "14:00-16:00",
+    "16:00-18:00",
+    "18:00-20:00",
+    "19:00-21:00",
+  ];
+
   const [guestChoice, setGuestChoice] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestAddress, setGuestAddress] = useState("");
+  const [guestVerificationStep, setGuestVerificationStep] = useState(false);
+  const [guestVerificationCode, setGuestVerificationCode] = useState("");
+  const [guestVerificationMessage, setGuestVerificationMessage] = useState("");
+  const [guestVerificationError, setGuestVerificationError] = useState("");
+  const [sendingVerificationCode, setSendingVerificationCode] = useState(false);
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliveryTime, setDeliveryTime] = useState("");
+
+  const getMinimumDeliveryDate = () => {
+    const date = new Date();
+    date.setDate(date.getDate() + 2);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -30,6 +59,12 @@ function CheckoutModal({
       setGuestEmail("");
       setGuestPhone("");
       setGuestAddress("");
+      setGuestVerificationStep(false);
+      setGuestVerificationCode("");
+      setGuestVerificationMessage("");
+      setGuestVerificationError("");
+      setDeliveryDate("");
+      setDeliveryTime("");
     }
   }, [isOpen]);
 
@@ -37,10 +72,55 @@ function CheckoutModal({
     return null;
   }
 
-  const handleConfirm = () => {
+  const sendGuestVerificationCode = async () => {
+    setSendingVerificationCode(true);
+    setGuestVerificationError("");
+    setGuestVerificationMessage("");
+
+    try {
+      const response = await api.post("/guest-orders/verification/send", {
+        guest_email: guestEmail.trim(),
+      });
+
+      setGuestVerificationStep(true);
+      setGuestVerificationCode("");
+      setGuestVerificationMessage(
+        response.data?.message || "A verification code has been sent to your email."
+      );
+    } catch (error) {
+      setGuestVerificationError(
+        error.response?.data?.message ||
+          "Could not send the verification code. Please try again."
+      );
+    } finally {
+      setSendingVerificationCode(false);
+    }
+  };
+
+  const handleConfirm = async () => {
+    if (!deliveryDate || !deliveryTime) {
+      alert("Please select your delivery date and time.");
+      return;
+    }
+
+    const schedule = {
+      delivery_date: deliveryDate,
+      delivery_time: deliveryTime,
+    };
+
     if (!isAuthenticated) {
       if (!guestEmail.trim() || !guestPhone.trim() || !guestAddress.trim()) {
         alert("Please enter your email, phone number, and delivery address before confirming the order.");
+        return;
+      }
+
+      if (!guestVerificationStep) {
+        await sendGuestVerificationCode();
+        return;
+      }
+
+      if (guestVerificationCode.length !== 6) {
+        setGuestVerificationError("Enter the 6-digit code sent to your email.");
         return;
       }
 
@@ -48,11 +128,13 @@ function CheckoutModal({
         guest_email: guestEmail.trim(),
         guest_phone: guestPhone.trim(),
         delivery_address: guestAddress.trim(),
+        verification_code: guestVerificationCode,
+        ...schedule,
       });
       return;
     }
 
-    onConfirm();
+    onConfirm(schedule);
   };
 
   return (
@@ -73,7 +155,7 @@ function CheckoutModal({
 
                 <p className="mt-2 text-sm text-stone-500">
                   {!isAuthenticated
-                    ? "Choose how you want to proceed with this order."
+                    ? "Verify your email before placing a guest order."
                     : "Please review your order before placing it."}
                 </p>
               </div>
@@ -126,11 +208,72 @@ function CheckoutModal({
                   <input
                     type="email"
                     value={guestEmail}
-                    onChange={(event) => setGuestEmail(event.target.value)}
+                    onChange={(event) => {
+                      const nextEmail = event.target.value;
+                      if (
+                        guestVerificationStep &&
+                        nextEmail.trim().toLowerCase() !== guestEmail.trim().toLowerCase()
+                      ) {
+                        setGuestVerificationStep(false);
+                        setGuestVerificationCode("");
+                        setGuestVerificationMessage("");
+                        setGuestVerificationError("");
+                      }
+                      setGuestEmail(nextEmail);
+                    }}
+                    disabled={sendingVerificationCode || placingOrder}
                     placeholder="you@example.com"
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm outline-none focus:border-black"
                   />
                 </div>
+
+                {guestVerificationStep && (
+                  <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p className="text-sm text-emerald-800">
+                      {guestVerificationMessage}
+                    </p>
+                    <div>
+                      <label
+                        htmlFor="guest-order-verification-code"
+                        className="mb-2 block text-sm font-medium text-stone-700"
+                      >
+                        Email verification code
+                      </label>
+                      <input
+                        id="guest-order-verification-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        value={guestVerificationCode}
+                        onChange={(event) => {
+                          setGuestVerificationCode(
+                            event.target.value.replace(/\D/g, "").slice(0, 6)
+                          );
+                          setGuestVerificationError("");
+                        }}
+                        disabled={placingOrder}
+                        placeholder="6-digit code"
+                        className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-black"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={sendGuestVerificationCode}
+                      disabled={sendingVerificationCode || placingOrder}
+                      className="text-sm font-medium text-emerald-800 underline disabled:opacity-50"
+                    >
+                      {sendingVerificationCode ? "Sending..." : "Resend code"}
+                    </button>
+                  </div>
+                )}
+
+                {guestVerificationError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {guestVerificationError}
+                  </p>
+                )}
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-stone-700">
@@ -168,6 +311,55 @@ function CheckoutModal({
               </div>
             )}
 
+            {(isAuthenticated || guestChoice) && (
+              <div className="mt-6 rounded-2xl border border-stone-200 bg-stone-50 p-5">
+                <h3 className="mb-4 text-sm font-semibold text-stone-900">
+                  Choose delivery date and time
+                </h3>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-stone-700">
+                      Delivery date
+                    </label>
+                    <input
+                      type="date"
+                      value={deliveryDate}
+                      min={getMinimumDeliveryDate()}
+                      onChange={(event) => setDeliveryDate(event.target.value)}
+                      required
+                      className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm outline-none focus:border-black"
+                    />
+                    <p className="mt-1 text-xs text-stone-500">
+                      Earliest delivery is 2 days from today.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-stone-700">
+                      Delivery time
+                    </label>
+                    <select
+                      value={deliveryTime}
+                      onChange={(event) => setDeliveryTime(event.target.value)}
+                      required
+                      className="w-full rounded-xl border border-stone-200 bg-white px-3 py-3 text-sm outline-none focus:border-black"
+                    >
+                      <option value="">Select a time slot</option>
+                      {deliveryTimeSlots.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {slot}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Select one of the available delivery time slots.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="mt-6 rounded-2xl border border-stone-200">
               <div className="bg-stone-100 px-5 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-stone-600">
                 Your order
@@ -188,7 +380,7 @@ function CheckoutModal({
                         <img
                           src={getProductImage(item)}
                           alt={getProductName(item)}
-                          className="h-16 w-16 rounded-2xl object-cover"
+                          className="h-16 w-16 rounded-2xl"
                         />
 
                         <div>
@@ -236,6 +428,11 @@ function CheckoutModal({
                   </span>
                 </div>
 
+                <div className="flex justify-between text-sm text-stone-600">
+                  <span>Tax (8%)</span>
+                  <span>¥{tax.toFixed(2)}</span>
+                </div>
+
                 <div className="flex justify-between border-t border-stone-200 pt-3 text-lg font-semibold text-stone-900">
                   <span>Total</span>
                   <span>¥{total.toFixed(2)}</span>
@@ -246,7 +443,7 @@ function CheckoutModal({
             <div className="mt-6 flex gap-3">
               <button
                 onClick={onClose}
-                disabled={placingOrder}
+                disabled={placingOrder || sendingVerificationCode}
                 className="w-full rounded-full border border-stone-300 px-5 py-3 text-sm font-semibold text-stone-700 transition hover:border-black hover:text-black disabled:opacity-50"
                 type="button"
               >
@@ -257,17 +454,28 @@ function CheckoutModal({
                 onClick={handleConfirm}
                 disabled={
                   placingOrder ||
-                  (!isAuthenticated && (!guestChoice || !guestEmail.trim() || !guestPhone.trim() || !guestAddress.trim()))
+                  sendingVerificationCode ||
+                  !deliveryDate ||
+                  !deliveryTime ||
+                  (!isAuthenticated && (
+                    !guestChoice ||
+                    !guestEmail.trim() ||
+                    !guestPhone.trim() ||
+                    !guestAddress.trim() ||
+                    (guestVerificationStep && guestVerificationCode.length !== 6)
+                  ))
                 }
                 className="w-full rounded-full bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-60"
                 type="button"
               >
-                {placingOrder
-                  ? "Placing order..."
+                {placingOrder || sendingVerificationCode
+                  ? <Loader inline size={22} label={sendingVerificationCode ? "Sending code..." : "Placing order..."} />
                   : isAuthenticated
                     ? "Confirm order"
                     : guestChoice
-                      ? "Confirm as guest"
+                      ? guestVerificationStep
+                        ? "Verify & place order"
+                        : "Send verification code"
                       : "Continue"}
               </button>
             </div>
@@ -284,6 +492,9 @@ function CheckoutModal({
 
             <p className="mt-2 text-sm text-stone-500">
               Thank you for your order.
+            </p>
+            <p className="mt-4 text-sm font-medium text-stone-700">
+              Delivery: {deliveryDate} at {deliveryTime}
             </p>
           </div>
         )}

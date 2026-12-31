@@ -44,8 +44,8 @@ function AddAd() {
     event.preventDefault();
     setError("");
 
-    if ((!image && !isEditing) || !title.trim()) {
-      setError("Please select an image and enter a title.");
+    if (!image && !isEditing) {
+      setError("Please select an image.");
       return;
     }
 
@@ -121,7 +121,7 @@ function AddAd() {
             <img
               src={getImageUrl(currentImage)}
               alt="Current ad"
-              className="mt-3 h-32 w-full rounded-lg object-cover"
+              className="mt-3 h-32 w-full rounded-lg "
             />
           )}
         </div>

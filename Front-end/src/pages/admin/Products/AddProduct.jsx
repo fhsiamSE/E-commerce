@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../../api/axios";
+import { COUNTRIES } from "../../../utils/countries.js";
 
 const AddProduct = () => {
   const navigate = useNavigate();
@@ -13,9 +14,8 @@ const AddProduct = () => {
 
   const [productName, setProductName] = useState("");
   const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("");
   const [category, setCategory] = useState("");
-  const [stock, setStock] = useState("");
+  const [selectedCountries, setSelectedCountries] = useState([]);
 
   /*
   |--------------------------------------------------------------------------
@@ -48,6 +48,22 @@ const AddProduct = () => {
   */
 
   const [loading, setLoading] = useState(false);
+
+  const allCountriesSelected = selectedCountries.length === COUNTRIES.length;
+
+  const toggleCountry = (countryCode) => {
+    setSelectedCountries((current) =>
+      current.includes(countryCode)
+        ? current.filter((code) => code !== countryCode)
+        : [...current, countryCode]
+    );
+  };
+
+  const toggleAllCountries = () => {
+    setSelectedCountries(
+      allCountriesSelected ? [] : COUNTRIES.map((country) => country.code)
+    );
+  };
 
   /*
   |--------------------------------------------------------------------------
@@ -178,13 +194,29 @@ const AddProduct = () => {
       return;
     }
 
-    if (!price) {
-      alert("Please enter product price.");
+    if (!category) {
+      alert("Please select a category.");
       return;
     }
 
-    if (!category) {
-      alert("Please select a category.");
+    if (!selectedCountries.length) {
+      alert("Please select at least one country.");
+      return;
+    }
+
+    const invalidVariantIndex = variants.findIndex(
+      (variant) =>
+        !variant.sku.trim() ||
+        variant.price === "" ||
+        !Number.isFinite(Number(variant.price)) ||
+        Number(variant.price) < 0 ||
+        variant.stock === "" ||
+        !Number.isInteger(Number(variant.stock)) ||
+        Number(variant.stock) < 0
+    );
+
+    if (invalidVariantIndex !== -1) {
+      alert(`Please enter a valid SKU, price, and stock for variant ${invalidVariantIndex + 1}.`);
       return;
     }
 
@@ -200,12 +232,10 @@ const AddProduct = () => {
 
       formData.append("product_name", productName.trim());
       formData.append("description", description || "");
-      formData.append("price", price);
       formData.append("category", category);
-
-      if (stock !== "" && stock !== null) {
-        formData.append("stock", stock);
-      }
+      selectedCountries.forEach((countryCode) => {
+        formData.append("countries[]", countryCode);
+      });
 
       images.forEach((image) => {
         formData.append("images[]", image.file);
@@ -254,6 +284,15 @@ const AddProduct = () => {
   const handleCancel = () => {
     navigate("/admin/products");
   };
+
+  const variantPrices = variants
+    .filter((variant) => variant.price !== "")
+    .map((variant) => Number(variant.price))
+    .filter((variantPrice) => Number.isFinite(variantPrice) && variantPrice >= 0);
+
+  const startingPrice = variantPrices.length
+    ? Math.min(...variantPrices)
+    : null;
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 dark:bg-gray-950 sm:p-6 lg:p-8">
@@ -378,47 +417,9 @@ const AddProduct = () => {
               </div>
 
 
-              {/* PRICE / CATEGORY / STOCK */}
+              {/* CATEGORY */}
 
-              <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
-
-                {/* PRICE */}
-
-                <div>
-
-                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Price
-                    <span className="ml-1 text-red-500">
-                      *
-                    </span>
-                  </label>
-
-                  <div className="relative">
-
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">
-                      ¥
-                    </span>
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={price}
-                      onChange={(event) =>
-                        setPrice(
-                          event.target.value
-                        )
-                      }
-                      placeholder="0.00"
-                      className="h-11 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-3 text-sm text-gray-900 outline-none focus:border-black focus:ring-1 focus:ring-black dark:border-gray-700 dark:bg-gray-950 dark:text-white dark:focus:border-white"
-                    />
-
-                  </div>
-
-                </div>
-
-
-                {/* CATEGORY */}
+              <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
 
                 <div>
 
@@ -465,6 +466,10 @@ const AddProduct = () => {
                       </option>
                     </optgroup>
 
+                      <option value="Fish">
+                        Fish
+                      </option>
+
                     <option value="Vegetables">
                       Vegetables
                     </option>
@@ -489,27 +494,42 @@ const AddProduct = () => {
 
                 </div>
 
-
-                {/* STOCK */}
-
                 <div>
 
                   <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Stock
+                    Countries
+                    <span className="ml-1 text-red-500">*</span>
                   </label>
 
-                  <input
-                    type="number"
-                    min="0"
-                    value={stock}
-                    onChange={(event) =>
-                      setStock(
-                        event.target.value
-                      )
-                    }
-                    placeholder="0"
-                    className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-black focus:ring-1 focus:ring-black dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                  />
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-2" role="group" aria-label="Select product countries">
+                    <button
+                      type="button"
+                      aria-pressed={allCountriesSelected}
+                      onClick={toggleAllCountries}
+                      className={`col-span-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition sm:col-span-2 ${allCountriesSelected ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900" : "border-gray-300 bg-white text-gray-700 hover:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-200"}`}
+                    >
+                      All Countries
+                    </button>
+                    {COUNTRIES.map((country) => {
+                      const selected = selectedCountries.includes(country.code);
+
+                      return (
+                        <button
+                          key={country.code}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleCountry(country.code)}
+                          className={`inline-flex w-full items-center justify-start gap-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition ${selected ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900" : "border-gray-300 bg-white text-gray-700 hover:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-200"}`}
+                        >
+                          <img src={country.flag} alt="" className="h-3 w-3 rounded-sm object-cover " />
+                          {country.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    Click one or more countries, or choose All Countries.
+                  </p>
 
                 </div>
 
@@ -590,7 +610,7 @@ const AddProduct = () => {
                           <img
                             src={image.preview}
                             alt={`Product ${index + 1}`}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full "
                           />
 
                         </div>
@@ -656,7 +676,7 @@ const AddProduct = () => {
                   </h2>
 
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Add size, SKU and stock variations.
+                    Add size, SKU, price and stock for each variation.
                   </p>
 
                 </div>
@@ -773,10 +793,12 @@ const AddProduct = () => {
 
                           <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-400">
                             Price
+                            <span className="ml-1 text-red-500">*</span>
                           </label>
 
                           <input
                             type="number"
+                            required
                             min="0"
                             step="0.01"
                             value={
@@ -803,10 +825,12 @@ const AddProduct = () => {
 
                           <label className="mb-2 block text-xs font-medium text-gray-600 dark:text-gray-400">
                             Stock
+                            <span className="ml-1 text-red-500">*</span>
                           </label>
 
                           <input
                             type="number"
+                            required
                             min="0"
                             value={
                               variant.stock
@@ -884,19 +908,35 @@ const AddProduct = () => {
 
                 </div>
 
+                <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Countries
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectedCountries.length ? (
+                      COUNTRIES.filter((country) => selectedCountries.includes(country.code)).map((country) => (
+                        <span key={country.code} className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                          <img src={country.flag} alt="" className="h-3 w-5 rounded-sm object-cover" />
+                          {country.name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-gray-400">None selected</span>
+                    )}
+                  </div>
+                </div>
+
 
                 <div className="flex items-center justify-between">
 
                   <span className="text-sm text-gray-500 dark:text-gray-400">
-                    Price
+                    Starting price
                   </span>
 
                   <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                    {price
-                      ? `¥${Number(
-                        price
-                      ).toFixed(2)}`
-                      : "¥0.00"}
+                    {startingPrice !== null
+                      ? `¥${startingPrice.toFixed(2)}`
+                      : "Set variant prices"}
                   </span>
 
                 </div>
@@ -953,7 +993,7 @@ const AddProduct = () => {
                       ]?.preview
                     }
                     alt="Primary product"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full"
                   />
 
                 ) : (

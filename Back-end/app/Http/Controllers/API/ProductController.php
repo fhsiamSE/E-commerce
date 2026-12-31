@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Country;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +20,7 @@ class ProductController extends Controller
     */
     public function index(Request $request)
     {
-        $query = Product::with(['images', 'variants']);
+        $query = Product::with(['images', 'variants', 'countries']);
 
         // Search
         if ($request->filled('search')) {
@@ -50,6 +51,12 @@ class ProductController extends Controller
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->filled('country') && strtolower($request->country) !== 'all') {
+            $query->whereHas('countries', function ($countryQuery) use ($request) {
+                $countryQuery->where('countries.code', strtolower($request->country));
+            });
         }
 
         // Sorting
@@ -106,11 +113,11 @@ class ProductController extends Controller
 
             'description' => 'nullable|string',
 
-            'price' => 'required|numeric|min:0',
-
             'category' => 'required|string|max:255',
 
-            'stock' => 'nullable|integer|min:0',
+            'countries' => 'required|array|min:1',
+
+            'countries.*' => 'required|string|distinct|exists:countries,code',
 
             'images' => 'nullable|array',
 
@@ -136,8 +143,11 @@ class ProductController extends Controller
 
             'variants.*.stock' => 'required|integer|min:0',
 
-            'variants.*.price' => 'nullable|numeric|min:0',
+            'variants.*.price' => 'required|numeric|min:0',
         ]);
+
+        $startingPrice = min(array_column($validated['variants'], 'price'));
+        $totalStock = array_sum(array_column($validated['variants'], 'stock'));
 
         DB::beginTransaction();
 
@@ -152,9 +162,9 @@ class ProductController extends Controller
             $product = Product::create([
                 'product_name' => $validated['product_name'],
                 'description' => $validated['description'] ?? null,
-                'price' => $validated['price'],
+                'price' => $startingPrice,
                 'category' => $validated['category'],
-                'stock' => $validated['stock'] ?? 0,
+                'stock' => $totalStock,
             ]);
 
 
@@ -190,8 +200,6 @@ class ProductController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            $totalStock = (int) ($validated['stock'] ?? 0);
-
             foreach ($validated['variants'] as $variantData) {
 
                 $variant = $product->variants()->create([
@@ -201,31 +209,18 @@ class ProductController extends Controller
                     'price' => $variantData['price'] ?? null,
                 ]);
 
-                $totalStock += $variant->stock;
             }
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | UPDATE PRODUCT STOCK
-            |--------------------------------------------------------------------------
-            */
-
-            if ($request->filled('stock') && (int) $validated['stock'] > 0) {
-                $product->update([
-                    'stock' => (int) $validated['stock'],
-                ]);
-            } else {
-                $product->update([
-                    'stock' => $totalStock,
-                ]);
-            }
+            $countryIds = Country::whereIn('code', $validated['countries'])
+                ->pluck('id');
+            $product->countries()->sync($countryIds);
 
             DB::commit();
 
             $product->load([
                 'images',
                 'variants',
+                'countries',
             ]);
 
             return response()->json([
@@ -257,6 +252,7 @@ class ProductController extends Controller
         $product = Product::with([
             'images',
             'variants',
+            'countries',
         ])->findOrFail($id);
 
         $product->increment('views_count');
@@ -299,7 +295,9 @@ class ProductController extends Controller
 
             'description' => 'nullable|string',
 
-            'price' => 'sometimes|required|numeric|min:0',
+            'countries' => 'required|array|min:1',
+
+            'countries.*' => 'required|string|distinct|exists:countries,code',
 
             'category_id' => 'sometimes|required|integer|exists:categories,id',
 
@@ -351,7 +349,7 @@ class ProductController extends Controller
 
             'variants.*.stock' => 'required|integer|min:0',
 
-            'variants.*.price' => 'nullable|numeric|min:0',
+            'variants.*.price' => 'required|numeric|min:0',
         ]);
 
 
@@ -408,11 +406,6 @@ class ProductController extends Controller
                     $validated['description'];
             }
 
-            if ($request->has('price')) {
-                $productData['price'] =
-                    $validated['price'];
-            }
-
             if ($request->has('category_id')) {
                 $productData['category_id'] =
                     $validated['category_id'];
@@ -421,6 +414,10 @@ class ProductController extends Controller
             if (!empty($productData)) {
                 $product->update($productData);
             }
+
+            $countryIds = Country::whereIn('code', $validated['countries'])
+                ->pluck('id');
+            $product->countries()->sync($countryIds);
 
 
             /*
@@ -642,8 +639,13 @@ class ProductController extends Controller
                 ->variants()
                 ->sum('stock');
 
+            $startingPrice = $product
+                ->variants()
+                ->min('price');
+
             $product->update([
                 'stock' => $totalStock,
+                'price' => $startingPrice,
             ]);
 
 
@@ -659,6 +661,7 @@ class ProductController extends Controller
             $product->load([
                 'images',
                 'variants',
+                'countries',
             ]);
 
             return response()->json([
@@ -690,6 +693,7 @@ class ProductController extends Controller
         $products = Product::with([
             'images',
             'variants',
+            'countries',
         ])
             ->latest()
             ->take(10)
@@ -712,6 +716,7 @@ class ProductController extends Controller
         $products = Product::with([
             'images',
             'variants',
+            'countries',
         ])
             ->orderByDesc('views_count')
             ->take(10)
@@ -734,6 +739,7 @@ class ProductController extends Controller
         $products = Product::with([
             'images',
             'variants',
+            'countries',
         ])
             ->orderByDesc('sales_count')
             ->take(10)

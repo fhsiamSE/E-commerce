@@ -134,16 +134,13 @@ class AdminOrderController extends Controller
     | Get Assignees
     |--------------------------------------------------------------------------
     |
-    | Only Admin and Employee users will be returned.
+    | Only Admin users are eligible for order assignment.
     |
     */
 
     public function assignees()
     {
-        $users = User::whereIn('role', [
-            'admin',
-            'employee',
-        ])
+        $users = User::where('role', 'admin')
         ->select(
             'id',
             'name',
@@ -290,21 +287,18 @@ class AdminOrderController extends Controller
 
             /*
             |--------------------------------------------------------------------------
-            | Make sure selected user is Admin or Employee
+            | Make sure selected user is an Admin
             |--------------------------------------------------------------------------
             */
 
-            $assignee = User::whereIn('role', [
-                'admin',
-                'employee',
-            ])
+            $assignee = User::where('role', 'admin')
             ->find($validated['assigned_to']);
 
 
             if (!$assignee) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Selected user is not an admin or employee.',
+                    'message' => 'Selected user is not an admin.',
                 ], 422);
             }
 

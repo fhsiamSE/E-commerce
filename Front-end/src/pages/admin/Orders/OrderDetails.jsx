@@ -70,7 +70,7 @@ const OrderDetails = () => {
 
     /*
     |--------------------------------------------------------------------------
-    | Fetch Admin + Employee
+    | Fetch Admin Assignees
     |--------------------------------------------------------------------------
     */
 
@@ -93,10 +93,7 @@ const OrderDetails = () => {
                         user.role || ""
                     ).toLowerCase();
 
-                    return (
-                        role === "admin" ||
-                        role === "employee"
-                    );
+                    return role === "admin";
                 }
             );
 
@@ -364,6 +361,22 @@ const OrderDetails = () => {
         );
     };
 
+    const formatDeliveryTime = (time) => {
+        if (!time) {
+            return "-";
+        }
+
+        if (time.includes("-")) {
+            return time;
+        }
+
+        const [hours, minutes] = time.slice(0, 5).split(":").map(Number);
+        const period = hours >= 12 ? "PM" : "AM";
+        const displayHours = hours % 12 || 12;
+
+        return `${displayHours}:${String(minutes).padStart(2, "0")} ${period}`;
+    };
+
     /*
     |--------------------------------------------------------------------------
     | Product Information
@@ -483,12 +496,16 @@ const OrderDetails = () => {
         order?.discount || 0
     );
 
+    const tax = Number(
+        order?.tax || 0
+    );
+
     /*
     |--------------------------------------------------------------------------
     | Total
     |--------------------------------------------------------------------------
     |
-    | Total = Subtotal - Discount
+    | Total includes stored tax and discount.
     |
     */
 
@@ -762,7 +779,7 @@ const OrderDetails = () => {
                                                                 alt={getItemProductName(
                                                                     item
                                                                 )}
-                                                                className="h-full w-full object-cover"
+                                                                className="h-full w-full"
                                                             />
                                                         ) : (
                                                             <div className="flex h-full w-full items-center justify-center text-xs text-gray-400">
@@ -1130,6 +1147,20 @@ const OrderDetails = () => {
 
                             </div>
 
+                            {/* Tax */}
+
+                            <div className="flex items-center justify-between text-sm">
+
+                                <span className="text-gray-500 dark:text-gray-400">
+                                    Tax (8%)
+                                </span>
+
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                    ¥{tax.toFixed(2)}
+                                </span>
+
+                            </div>
+
                             {/* Total */}
 
                             <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
@@ -1194,6 +1225,30 @@ const OrderDetails = () => {
                                 >
                                     {order?.status ||
                                         "Unknown"}
+                                </span>
+
+                            </div>
+
+                            <div className="flex items-center justify-between">
+
+                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                    Delivery Date
+                                </span>
+
+                                <span className="text-sm text-gray-900 dark:text-white">
+                                    {formatDate(order?.delivery_date)}
+                                </span>
+
+                            </div>
+
+                            <div className="flex items-center justify-between">
+
+                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                    Delivery Time
+                                </span>
+
+                                <span className="text-sm text-gray-900 dark:text-white">
+                                    {formatDeliveryTime(order?.delivery_time)}
                                 </span>
 
                             </div>

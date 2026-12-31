@@ -4,9 +4,12 @@ import { useNavigate } from "react-router-dom";
 import { getCart, updateCart, removeFromCart } from "../../../store/cartSlice.js";
 import api from "../../../api/axios.js";
 import CheckoutModal from "../../../components/user/CheckoutModal.jsx";
+import Loader from "../../../components/Loader.jsx";
 import { getImageUrl } from "../../../utils/imageUrl.js";
 
 const GUEST_CART_KEY = "guest_cart";
+const FREE_SHIPPING_THRESHOLD = 10000;
+const DELIVERY_FEE = 1000;
 
 const getGuestCart = () => {
   try {
@@ -97,9 +100,13 @@ function Cart() {
     return sum + getProductPrice(item) * getQuantity(item);
   }, 0);
 
-  const shipping = activeCartItems.length > 0 ? 0 : 0;
+  const shipping =
+    activeCartItems.length > 0 && subtotal < FREE_SHIPPING_THRESHOLD
+      ? DELIVERY_FEE
+      : 0;
   const discount = 0;
-  const total = subtotal + shipping - discount;
+  const tax = Number((subtotal * 0.08).toFixed(2));
+  const total = subtotal + shipping - discount + tax;
 
   const updateGuestCart = (updatedItems) => {
     setGuestCartItems(updatedItems);
@@ -180,19 +187,30 @@ function Cart() {
     setShowCheckout(false);
   };
 
-  const handleConfirmOrder = async (guestData = null) => {
+  const handleConfirmOrder = async (orderData = null) => {
     if (!activeCartItems.length) {
+      return;
+    }
+
+    if (!orderData?.delivery_date || !orderData?.delivery_time) {
+      alert("Please select your delivery date and time.");
       return;
     }
 
     try {
       setPlacingOrder(true);
+      let emailNotificationsSent = true;
 
       if (isAuthenticated) {
-        const response = await api.post("/orders");
+        const response = await api.post("/orders", {
+          delivery_date: orderData.delivery_date,
+          delivery_time: orderData.delivery_time,
+        });
+        emailNotificationsSent =
+          response.data?.email_notifications_sent !== false;
         console.log("Order response:", response.data);
       } else {
-        if (!guestData?.guest_email || !guestData?.guest_phone || !guestData?.delivery_address) {
+        if (!orderData?.guest_email || !orderData?.guest_phone || !orderData?.delivery_address) {
           alert("Please provide your email, phone number, and delivery address to continue as guest.");
           return;
         }
@@ -204,13 +222,24 @@ function Cart() {
         }));
 
         const response = await api.post("/guest-orders", {
-          guest_email: guestData.guest_email,
-          guest_phone: guestData.guest_phone,
-          delivery_address: guestData.delivery_address,
+          guest_email: orderData.guest_email,
+          verification_code: orderData.verification_code,
+          guest_phone: orderData.guest_phone,
+          delivery_address: orderData.delivery_address,
+          delivery_date: orderData.delivery_date,
+          delivery_time: orderData.delivery_time,
           items: guestItems,
         });
 
+        emailNotificationsSent =
+          response.data?.email_notifications_sent !== false;
         console.log("Guest order response:", response.data);
+      }
+
+      if (!emailNotificationsSent) {
+        alert(
+          "Your order was placed, but one or more confirmation emails could not be sent. Please contact the store."
+        );
       }
 
       setOrderSuccess(true);
@@ -275,11 +304,7 @@ function Cart() {
 
           {/* Loading */}
           {loading && activeCartItems.length === 0 ? (
-            <div className="rounded-[2rem] bg-white p-10 text-center shadow-sm ring-1 ring-stone-200">
-              <p className="text-sm text-stone-500">
-                Loading your cart...
-              </p>
-            </div>
+            <Loader fullScreen={false} size={72} className="rounded-[2rem] bg-white p-6 shadow-sm ring-1 ring-stone-200" label="Loading your cart..." />
           ) : activeCartItems.length === 0 ? (
             /* Empty Cart */
             <div className="rounded-[2rem] bg-white p-12 text-center shadow-sm ring-1 ring-stone-200">
@@ -319,7 +344,7 @@ function Cart() {
                             <img
                               src={getProductImage(item)}
                               alt={getProductName(item)}
-                              className="h-24 w-24 rounded-3xl object-cover"
+                              className="h-24 w-24 rounded-3xl"
                             />
 
                             <div>
@@ -414,6 +439,11 @@ function Cart() {
                       </span>
                     </div>
 
+                    <div className="flex items-center justify-between text-sm text-stone-600">
+                      <span>Tax (8%)</span>
+                      <span>¥{tax.toFixed(2)}</span>
+                    </div>
+
                     <div className="flex items-center justify-between border-t border-stone-200 pt-4 text-lg font-semibold text-stone-900">
                       <span>Total</span>
                       <span>¥{total.toFixed(2)}</span>
@@ -475,6 +505,7 @@ function Cart() {
         subtotal={subtotal}
         shipping={shipping}
         discount={discount}
+        tax={tax}
         total={total}
         getProductName={getProductName}
         getProductImage={getProductImage}
