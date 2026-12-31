@@ -44,8 +44,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
     Route::put('/user', [AuthController::class, 'update']);
 
-    //product CRUD routes
-    Route::prefix('products')->group(function () {
+    //product CRUD routes (admin only)
+    Route::prefix('products')->middleware('admin')->group(function () {
     Route::post('/', [ProductController::class, 'store']);
     Route::put('/{id}', [ProductController::class, 'update']);
     Route::delete('/{id}', [ProductController::class, 'destroy']);
